@@ -55,35 +55,50 @@ feature_profile:
   profile_hash: scaffold-default
 
 # ──────────────── STATES ────────────────
-states: [loading, content, empty, filtered_empty, error, offline]
+states: [loading, content, empty, filtered_empty, error, offline, searching, filters_applied, sort_filter_sheet]
 initial_state: loading
+# Search / filter / sort redesign (Stitch, approved 2026-11-30): the inline filter panel pushed the grid
+# down to ~40% of the screen. Only the pill search bar stays pinned; status chips, office chips and the
+# summary line scroll away with the cards; sort and office live in a bottom sheet.
 
 state_detail:
   - id: loading
-    components: [toolbar, status_chips, client_skeletons]
+    components: [search_bar, status_chips, client_skeletons]
     note: "six skeleton cards in the grid shape; status chips render without counts"
   - id: content
-    components: [toolbar, status_chips, filter_panel, result_count, client_grid, create_fab]
+    components: [search_bar, status_chips, summary_line, client_grid, create_fab]
+    note: "nothing applied: empty search pill, filter button without a badge, \"100 clients · Sort: Default order\""
     demo_data: &content
       totalClients: 8
       shownClients: 8
   - id: empty
-    components: [toolbar, empty_state, create_fab]
+    components: [empty_state, create_fab]
     note: "the server returned no clients at all — search, chips and filters are hidden; the FAB stays"
   - id: filtered_empty
-    components: [toolbar, status_chips, filter_panel, result_count, filtered_empty_state, create_fab]
+    components: [search_bar, status_chips, summary_line, filtered_empty_state, create_fab]
     note: "rows loaded but the search / status / office filters match none — distinct from empty"
     demo_data:
       totalClients: 8
       shownClients: 0
-      query: "Gutiérrez"
+      query: "zzq"
   - id: error
-    components: [toolbar, screen_error_retry]
+    components: [search_bar, screen_error_retry]
     note: "the read failed with nothing cached; Retry clears filters first when any are set, else re-reads"
   - id: offline
-    components: [offline_banner, toolbar, status_chips, filter_panel, result_count, client_grid, create_fab]
+    components: [offline_banner, search_bar, status_chips, summary_line, client_grid, create_fab]
     note: "cached roster renders under the banner; search, chips, sort and card taps keep working on the cache"
     demo_data: *content
+  - id: searching
+    components: [search_bar, status_chips, summary_line, client_grid]
+    note: "search pill focused with typed text and a clear button; keyboard open; matched letters bold primary in each name; \"3 of 100 clients\""
+    demo_data: { totalClients: 8, shownClients: 3, query: "maria" }
+  - id: filters_applied
+    components: [search_bar, status_chips, office_chips, summary_line, client_grid, create_fab]
+    note: "an office filter and a sort are on: badge on the filter button, removable \"Office: CENTRAL\" chip, \"42 of 100 clients · Sort: Activation date\""
+    demo_data: { totalClients: 8, shownClients: 5, offices: [CENTRAL], sort: activation_date }
+  - id: sort_filter_sheet
+    components: [sort_filter_sheet]
+    note: "modal bottom sheet over the dimmed list, covering the bottom navigation"
 
 visual_assets: []   # roster rows are data; avatars are text initials or a Material icon, empty states are copy + icon
 
@@ -96,13 +111,15 @@ components:
     title: "{strings.screens.clientList.offline_body}"
     description: "Full-width tertiary-container strip above the toolbar with a cloud-off icon: the list is the saved copy."
 
-  - id: toolbar
+  - id: search_bar
     type: toolbar
     testTag: "client-list:toolbar"
     description: >
-      One row under the shell bar: the search field fills the width (search icon leading, clear icon
-      trailing once text is typed) and the filter toggle icon button sits after it. Hidden in the empty
-      state (there is nothing to search).
+      The ONLY pinned element under the shell bar: one fully rounded pill (56dp, filled
+      surface-container-high, no outline) — leading search icon, placeholder "Search name, account or
+      ID", a clear button once text is typed, and at the trailing end INSIDE the pill the sort-and-filter
+      icon button carrying a small primary badge with the number of active filters (sort + offices; no
+      badge when none). Focused, it takes a primary outline. Hidden in the empty state.
     items:
       - id: search
         type: text_field
@@ -124,15 +141,15 @@ components:
         type: icon_button
         icon: filter_list
         label: "{strings.screens.clientList.filters}"
-        accessibility_label: "{strings.screens.clientList.filters}"
+        accessibility_label: "Sort and filter (n active)"
         testTag: "client-list:filter-toggle"
-        selected_when: "the filter panel is open or a sort / office filter is active (filled tonal style + dot)"
+        badge: "count of active filters — a non-default sort counts 1, each selected office counts 1"
         on_click:
           action: toggle_filters
           action_contract:
             effect: transform_state
             library_refs: []
-            description: "Shows or hides the filter panel with the sort chips, office chips and Clear filters; the status chip row stays visible either way."
+            description: "Opens the sort-and-filter bottom sheet (sort radio list + office checkboxes); the status chip row stays on the list."
             action_contract_hash: "client-list-filter-toggle"
             action_contract_author: "claude-via-idea-feature-enrich"
             action_contract_authored_at: "2026-11-30T00:00:00Z"
@@ -140,8 +157,9 @@ components:
   - id: status_chips
     type: chip_row
     testTag: "client-list:status-filter"
-    states: [loading, content, filtered_empty, offline]
+    states: [loading, content, filtered_empty, offline, searching, filters_applied]
     scroll: horizontal
+    scrolls_with_list: true   # first item of the grid, not pinned
     accessibility_label: "{strings.screens.clientList.status_filter}"
     options:
       - { key: all,       label: "{strings.screens.clientList.status_all}",       testTag: "client-list:status-all" }
@@ -151,12 +169,13 @@ components:
       - { key: rejected,  label: "{strings.screens.clientList.status_rejected}",  codes: [clientStatusType.rejected],  testTag: "client-list:status-rejected",  shown_when: "count > 0" }
       - { key: withdrawn, label: "{strings.screens.clientList.status_withdrawn}", codes: [clientStatusType.withdrawn], testTag: "client-list:status-withdrawn", shown_when: "count > 0" }
     description: >
-      ALWAYS visible under the toolbar (not inside the filter panel): a horizontally scrolling row of
-      single-select filter chips "All (8) · Active (7) · Pending (1) · Closed (0)", plus Rejected and
-      Withdrawn only when a loaded row has that status. Each count is the loaded rows that pass the
-      current search and office filter with that status, so a chip predicts what tapping it shows. The
-      selected chip is filled primary-container with a check; All is selected by default. Counts render
-      as plain text "(n)" after the label — never a colour-only badge.
+      The first row of the scrolling list, directly under the pinned search pill: a compact (32dp)
+      horizontally scrolling row of single-select filter chips "All 8 · Active 7 · Pending 1 · Closed 0",
+      plus Rejected and Withdrawn only when a loaded row has that status; the four main chips fit one
+      line on a 390dp phone. Each count is the loaded rows that pass the current search and office
+      filter with that status, so a chip predicts what tapping it shows. The selected chip is filled
+      secondary-container with a check; All is selected by default. Counts are plain numbers after the
+      label — never a colour-only badge.
     on_click:
       action: status_selected
       action_contract:
@@ -167,21 +186,42 @@ components:
         action_contract_author: "claude-via-idea-feature-enrich"
         action_contract_authored_at: "2026-11-30T00:00:00Z"
 
-  - id: filter_panel
-    type: panel
+  - id: office_chips
+    type: chip_row
+    testTag: "client-list:office-chips"
+    states: [filters_applied]
+    visible_when: "at least one office is selected"
+    scrolls_with_list: true
+    description: "One removable input chip per selected office, \"Office: CENTRAL ✕\", under the status chips; tapping it removes that office from the filter."
+    on_click:
+      action: office_toggled
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Removes the tapped office from the office filter; the list and counts update at once."
+        action_contract_hash: "client-list-office-chip-remove"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T00:00:00Z"
+
+  - id: sort_filter_sheet
+    type: bottom_sheet
     testTag: "client-list:filters"
-    states: [content, filtered_empty, offline]
-    visible_when: "filter toggle open"
+    states: [sort_filter_sheet]
+    visible_when: "filter button or the summary line's Sort button tapped"
     description: >
-      Expands under the status chips. Label "Sort by" then a row of single-select chips Name · Account
-      no. · Activation date · External ID; label "Office" then one chip per office present in the loaded
-      rows (multi-select); a Clear filters text button at the end. Tapping the selected sort chip clears
-      the sort (back to server order).
+      Modal bottom sheet over the dimmed list (drag handle, large top corners, covers the bottom
+      navigation) titled "Sort and filter". Section "Sort by": a radio list, one per row — Default order,
+      Name (A to Z), Account number, Activation date (newest first), External ID. A divider, then section
+      "Office": one checkbox row per office in the loaded rows (building icon + name), shown only when
+      the rows span more than one office. Choices apply as they are tapped, so the footer's count is
+      always live. Sticky footer: text button "Reset" (sort back to default, offices cleared) and a
+      full-width filled button "Show 42 clients" that closes the sheet.
     items:
       - id: sort_chips
-        type: chip
+        type: radio_group
         testTag: "client-list:sort"
         options:
+          - { key: default,         label: "Default order",                                     order: "server order",                        testTag: "client-list:sort-default" }
           - { key: name,            label: "{strings.screens.clientList.sort_name}",            order: "displayName, case-insensitive A→Z", testTag: "client-list:sort-name" }
           - { key: account_number,  label: "{strings.screens.clientList.sort_account}",         order: "accountNo ascending",                 testTag: "client-list:sort-account" }
           - { key: activation_date, label: "{strings.screens.clientList.sort_activation_date}", order: "activationDate newest first; pending clients (no activation date) last", testTag: "client-list:sort-activation" }
@@ -191,12 +231,12 @@ components:
           action_contract:
             effect: transform_state
             library_refs: []
-            description: "Re-orders the visible clients by the tapped key (name, account number, activation date newest first, or external ID); tapping the active sort clears it back to server order."
+            description: "Re-orders the visible clients by the chosen key (name, account number, activation date newest first, or external ID); Default order returns to server order."
             action_contract_hash: "client-list-sort"
             action_contract_author: "claude-via-idea-feature-enrich"
             action_contract_authored_at: "2026-11-30T00:00:00Z"
-      - id: office_chips
-        type: chip
+      - id: office_checks
+        type: checkbox_group
         testTag: "client-list:office"
         options_from: "distinct officeName over the loaded rows, sorted"
         on_click:
@@ -208,29 +248,56 @@ components:
             action_contract_hash: "client-list-office-filter"
             action_contract_author: "claude-via-idea-feature-enrich"
             action_contract_authored_at: "2026-11-30T00:00:00Z"
-      - id: clear_filters
+      - id: sheet_reset
         type: button
         variant: text
-        label: "{strings.screens.clientList.clear_filters}"
-        accessibility_label: "{strings.screens.clientList.clear_filters}"
-        testTag: "client-list:clear-filters"
+        label: "Reset"
+        accessibility_label: "Reset sort and office filter"
+        testTag: "portfolio:sheet-reset"
         on_click:
-          action: filters_cleared
+          action: sheet_reset
           action_contract:
             effect: transform_state
             library_refs: []
-            description: "Clears the search text, the status chip (back to All) and the office filter in one tap; the sort is left as chosen."
-            action_contract_hash: "client-list-clear-filters"
+            description: "Returns the sort to Default order and clears the office filter; the search text and status chip are left as they are."
+            action_contract_hash: "client-list-sheet-reset"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T00:00:00Z"
+      - id: sheet_show
+        type: button
+        variant: filled
+        label: "Show {n} clients"
+        accessibility_label: "Show {n} clients"
+        testTag: "portfolio:sheet-show"
+        on_click:
+          action: toggle_filters
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Closes the sheet; the list already shows the chosen sort and offices."
+            action_contract_hash: "client-list-sheet-show"
             action_contract_author: "claude-via-idea-feature-enrich"
             action_contract_authored_at: "2026-11-30T00:00:00Z"
 
-  - id: result_count
+  - id: summary_line
     type: text
     testTag: "client-list:count"
-    states: [content, filtered_empty, offline]
+    states: [content, filtered_empty, offline, searching, filters_applied]
+    scrolls_with_list: true
     text_unfiltered: "{strings.screens.clientList.count_all}"        # "8 clients" (plural-aware)
     text_filtered: "{strings.screens.clientList.count_filtered}"     # "3 of 8 clients"
-    description: "One label-medium line in onSurfaceVariant above the grid: the total when nothing filters, \"n of total\" while any search, status or office filter is on. Announced politely when it changes."
+    description: "One row above the grid: on the left the label-medium count in onSurfaceVariant — the total when nothing filters, \"n of total\" while any search, status or office filter is on (polite live region); on the right a text button \"Sort: Activation date ▾\" naming the current sort (\"Sort: Default order\" when none) that opens the sort-and-filter sheet."
+    sort_button:
+      testTag: "portfolio:sort-button"
+      on_click:
+        action: toggle_filters
+        action_contract:
+          effect: transform_state
+          library_refs: []
+          description: "Opens the sort-and-filter bottom sheet, the same sheet as the filter button."
+          action_contract_hash: "client-list-sort-button"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T00:00:00Z"
 
   - id: client_skeletons
     type: shimmer
@@ -242,7 +309,7 @@ components:
   - id: client_grid
     type: grid
     testTag: "client-list:list"
-    states: [content, offline]
+    states: [content, offline, searching, filters_applied]
     pull_to_refresh:
       testTag: "client-list:refresh"
       on_pull:
@@ -320,7 +387,8 @@ components:
   - id: create_fab
     type: fab
     testTag: "client-list:create"
-    states: [content, empty, filtered_empty, offline]
+    states: [content, empty, filtered_empty, filters_applied]
+    hidden_when: "offline (creating needs the server) or the keyboard is open"
     icon: add
     label: "{strings.screens.clientList.create}"
     accessibility_label: "{strings.screens.clientList.create}"
@@ -351,10 +419,11 @@ components:
     icon: search_off
     title: "{strings.screens.clientList.filtered_empty_title}"
     subtitle: "{strings.screens.clientList.filtered_empty_body}"
+    description: "Centred under the summary line: a search-off icon in a tinted circle, \"No clients match\", \"Try a different name, account number or ID, or remove a filter.\" and an outlined \"Clear search and filters\" button."
     action:
       id: filtered_empty_clear
       type: button
-      variant: tonal
+      variant: outlined
       label: "{strings.screens.clientList.clear_filters}"
       accessibility_label: "{strings.screens.clientList.clear_filters}"
       testTag: "client-list:filtered-empty-clear"
@@ -387,17 +456,20 @@ components:
 
 # ──────────────── LAYOUT ────────────────
 layout:
-  order: [offline_banner, toolbar, status_chips, filter_panel, result_count, client_grid, create_fab]
+  order: [offline_banner, search_bar, status_chips, office_chips, summary_line, client_grid, create_fab]
+  pinned: [offline_banner, search_bar]   # everything below scrolls with the grid (header item)
+  overlays: [sort_filter_sheet]
   horizontal_padding: 16dp
   breakpoints:
-    compact: "< 600dp — one card per row; toolbar full width"
+    compact: "< 600dp — one card per row; search pill full width"
     medium: "600–840dp — two cards per row"
     expanded: "≥ 840dp — three cards per row; content capped near 1200dp and centred"
 
 # ──────────────── ACCESSIBILITY ────────────────
 a11y:
   - "status is spoken as text with the name: \"María Guadalupe Hernández López, Active\" — colour is never the only signal"
-  - "the filter toggle is announced as \"Filters\" (not the screen title) with its expanded / collapsed state"
+  - "the filter button is announced as \"Sort and filter\" plus the active count (\"Sort and filter, 2 active\")"
+  - "the sheet's sort options are a radio group and the offices a checkbox group; Show announces the live result count"
   - "status chips announce label, count and selected state: \"Pending, 1 client, selected\""
   - "the result count is a polite live region"
   - "the whole card is one focusable button whose label joins name, status, account number and officer"
