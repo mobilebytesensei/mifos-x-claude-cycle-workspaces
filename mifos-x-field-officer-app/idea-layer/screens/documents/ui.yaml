@@ -1,0 +1,379 @@
+# documents — UI contract. AUTHORED via /idea-plan-add 2026-11-28 (MIFOSAC-785, scoped to the list + per-document actions).
+# Re-enriched 2026-11-28 (/idea-feature-enrich documents) for three operator decisions:
+#   1. ONE shared screen for every record — clients converged onto it (feature/client's own documents
+#      list + add-document form removed); loans, savings and groups already used it.
+#   2. Upload and Replace go through the upload form (pick → name → describe → send), opened by an
+#      Upload FAB once the list has documents; no in-list multi-file upload. Edit details and the delete
+#      confirmation are bottom sheets.
+#   3. The server decides permission: Edit, Replace, Delete and Upload are offered whenever online, and a
+#      refusal shows Fineract's own reason (documents-only exception to NFR-PERM-01).
+#
+# The GENERIC entity documents screen (source: feature/documents — DocumentListRoute(entityType, entityId);
+# renamed from feature/document 2026-11-28, operator decision).
+# Everything entity-specific comes from a DocumentProfile chosen by entityType: the DEFAULT profile
+# renders the plain readable list (clients, groups, savings); the LOANS profile adds the category
+# mapping, number badges and the known-code title dictionary. Nothing loan-specific is hard-coded.
+
+schema_version: "3.1"
+screen_id: documents
+name: Documents
+status: draft
+archetype: index_list
+
+shell:                         # pushed from Client / Loan / Savings / Group — owns the back stack, no tab bar
+  bottom_navigation_visible: false
+  top_app_bar_visible: true
+  fab_visible: true            # Upload documents — content state only, online only
+  drawer_accessible: false
+  top_app_bar:
+    title_source: screen
+    title: "{strings.screens.documents.title}"
+    leading: back
+    trailing_actions: []
+
+business_logic:
+  kind: crud
+  processing_kind: on_demand
+  library_refs: []
+  external_library_refs: [ktorfit, store5, filekit-core, kmptoolkit]
+  required_modules: [core/data, core/domain, core/model, core/network, core/platform, core/store, feature/documents]
+  description: >-
+    Lists the documents attached to one Fineract record (client, loan, savings account or group) and
+    lets the officer find, view, download, edit, replace, delete and upload them. Titles, number badges
+    and categories are derived by pure functions from the document's name, file name, type and
+    description, using the record's DocumentProfile; downloads save or share the real bytes. Writes are
+    offered whenever online; the server decides permission and a refusal shows its reason.
+
+feature_profile:
+  combo_id: content_input_submit   # read_shape detail (one key: entityType+entityId) + writes (edit/delete here; upload/replace via the upload form) + cached offline
+  facets: [content, input, offline]
+  archetype: screen-content
+  store_archetype: NETWORK_WITH_CACHE
+  recipe_ref: FEATURE_LAYER_BUILD_GUIDE
+  heal: auto
+  profile_hash: enriched-2026-11-28b
+
+# ──────────────── STATES ────────────────
+states: [loading, content, empty, error, offline]
+initial_state: loading
+
+state_detail:
+  - id: loading
+    components: [top_bar, toolbar, document_skeletons]
+    demo_data: &bar
+      entityTitle: "Loan 000000412"
+  - id: content
+    components: [top_bar, toolbar, category_chips, document_grid, upload_fab]
+    demo_data: &content
+      <<: *bar
+      documentCount: 6
+  - id: empty
+    components: [top_bar, empty_state, upload_tile]
+    demo_data: *bar
+  - id: error
+    components: [top_bar, screen_error_retry]
+    demo_data: *bar
+  - id: offline
+    components: [top_bar, offline_strip, toolbar, category_chips, document_grid]
+    note: "cached list renders; View/Download of a not-yet-downloaded file and every write are unavailable, and the Upload FAB is hidden"
+    demo_data: *content
+
+visual_assets: []   # documents are data; the empty state is copy + icon only
+
+# ──────────────── COMPONENTS ────────────────
+components:
+  - id: top_bar
+    type: top_app_bar
+    testTag: documents_top_bar
+    title: "{strings.screens.documents.title}"
+    subtitle: "{{entityTitle}}"
+    description: >
+      Leading back arrow at the START, then the title Documents with the parent record
+      (Loan 000000412, Client 3, …) as a one-line subtitle under it, and a small count badge (6) after
+      the title. No trailing actions.
+    leading:
+      - id: back
+        type: icon_button
+        icon: arrow_back
+        label: "{strings.screens.documents.back}"
+        accessibility_label: "{strings.screens.documents.back}"
+        testTag: documents_back
+        on_click:
+          action: navigate_back
+          action_contract:
+            effect: navigate
+            library_refs: []
+            description: "Returns to the screen that opened the documents list — the client profile, the loan profile, the savings summary or the group detail."
+            action_contract_hash: "documents-back"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-28T00:00:00Z"
+
+  - id: offline_strip
+    type: banner
+    testTag: documents_offline
+    states: [offline]
+    title: "{strings.screens.documents.offline_body}"
+    description: "Full-width tertiary-container strip directly under the top bar with a cloud-off icon."
+
+  - id: toolbar
+    type: toolbar
+    testTag: documents_toolbar
+    description: >
+      One row: a search field filtering by title, original file name and description as the user
+      types; a sort menu (Number — default, Name, Uploaded date, Category); a Grid / List toggle. The
+      chosen view and sort are remembered on the device.
+    items:
+      - id: search
+        type: text_field
+        label: "{strings.screens.documents.search_hint}"
+        accessibility_label: "{strings.screens.documents.search_hint}"
+        validation: none   # free-text filter over loaded documents; no submit, nothing reaches the server
+        testTag: documents_search
+      - id: sort
+        type: icon_button
+        icon: sort
+        label: "{strings.screens.documents.sort}"
+        accessibility_label: "{strings.screens.documents.sort}"
+        testTag: documents_sort
+        options: [number, name, uploaded_date, category]
+        on_click:
+          action: choose_sort
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Opens the sort menu; the chosen order (number, name, uploaded date or category) re-orders the visible documents and is remembered on the device."
+            action_contract_hash: "documents-sort"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-28T00:00:00Z"
+      - id: view_toggle
+        type: icon_button
+        icon: grid_view
+        label: "{strings.screens.documents.view_toggle}"
+        accessibility_label: "{strings.screens.documents.view_toggle}"
+        testTag: documents_view_toggle
+        on_click:
+          action: toggle_view
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Switches between the card grid and the compact list view; the choice is remembered on the device."
+            action_contract_hash: "documents-view-toggle"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-28T00:00:00Z"
+
+  - id: category_chips
+    type: chip_row
+    testTag: documents_categories
+    states: [content, offline]
+    hidden_when: "the record's DocumentProfile supplies no category mapping (default profile)"
+    accessibility_label: "{strings.screens.documents.sort_category}"
+    description: >
+      An All chip plus one chip per category present, each with its coloured dot and count. Tapping a chip
+      filters the documents to that category. Category is conveyed by text as well as colour.
+    on_click:
+      action: filter_category
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Filters the visible documents to the tapped category; All clears the filter. Counts reflect the current search."
+        action_contract_hash: "documents-filter-category"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-28T00:00:00Z"
+
+  - id: document_skeletons
+    type: shimmer
+    testTag: documents_skeleton
+    states: [loading]
+
+  - id: document_grid
+    type: grid
+    testTag: documents_grid
+    states: [content, offline]
+    columns: { compact: 1, medium: 2, expanded: 3, wide: 4 }
+    description: >
+      Readable document cards: one per row on a phone, two on a tablet, three or four on wide screens.
+      Each card, top to bottom: a row with a number badge (01, 04, 18…) at the start and a file-type
+      badge (PDF, JPG, PNG) at the end; the title in title weight, up to two lines; a category tag
+      (small pill with a coloured dot and its name, e.g. Contrato, Consulta, Identidad y domicilio);
+      the original file name in small monospace muted text on one line, truncated from the START
+      (…-18-CONTRATO_CREDITO_FIRMADO.pdf) with the size after it; then a bottom action row with two
+      labelled text buttons, View (eye icon) and Download (download icon), and a More icon button
+      (three vertical dots) at the end. No delete icon on the card — Edit details, Replace file and
+      Delete live in the More menu. The grid leaves room at the bottom so the Upload FAB never covers
+      the last card.
+    item:
+      id: document_card
+      type: card
+      testTag: documents_card
+      fields:
+        - { key: title, from: "profile.title(document)", note: "Fineract name if set, else derived from fileName: strip `{ID}-{NN}-` prefix + extension, underscores → spaces, sentence case, accents kept; known codes from the profile dictionary. Never contains CURP or other personal identifiers. An upload is NAMED with the same derived title." }
+        - { key: number, from: "profile.number(document)", note: "badge from the `-NN-` file-name prefix; absent when the pattern does not match" }
+        - { key: fileType, from: "document.fileName extension / document.type", note: "PDF, JPG, PNG… badge" }
+        - { key: fileName, from: "repairEncoding(document.fileName)", note: "small monospace, truncated from the START to the width available" }
+        - { key: category, from: "profile.category(document)", note: "coloured tag + text; absent on the default profile" }
+        - { key: size, from: "document.size", format: bytes }
+      actions:
+        - id: view
+          type: icon_button
+          icon: visibility
+          label: "{strings.screens.documents.action_view}"
+          accessibility_label: "{strings.screens.documents.action_view}"
+          testTag: documents_view
+          on_click:
+            action: view_document
+            action_contract:
+              effect: navigate
+              library_refs: [ktorfit, filekit-core]
+              description: "Opens the document in an in-app preview (images and PDFs), fetching the attachment bytes once and reusing them; other types open with the platform viewer."
+              action_contract_hash: "documents-view"
+              action_contract_author: "claude-via-idea-feature-enrich"
+              action_contract_authored_at: "2026-11-28T00:00:00Z"
+        - id: download
+          type: icon_button
+          icon: download
+          label: "{strings.screens.documents.action_download}"
+          accessibility_label: "{strings.screens.documents.action_download}"
+          testTag: documents_download
+          on_click:
+            action: download_document
+            action_contract:
+              effect: persist_file
+              library_refs: [ktorfit, filekit-core, kmptoolkit]
+              description: "Fetches the attachment bytes and saves them to the device (or opens the share sheet where there is no file system), then reports the real outcome — never success without a written file."
+              action_contract_hash: "documents-download"
+              action_contract_author: "claude-via-idea-feature-enrich"
+              action_contract_authored_at: "2026-11-28T00:00:00Z"
+        - id: more
+          type: icon_button
+          icon: more_vert
+          label: "{strings.screens.documents.action_more}"
+          accessibility_label: "{strings.screens.documents.action_more}"
+          testTag: documents_more
+          # Every item is offered whenever online. Permission is the server's call (UPDATE_DOCUMENT /
+          # DELETE_DOCUMENT); a refusal shows Fineract's reason, or "You don't have permission" for a
+          # bare 403 — documents-only exception to NFR-PERM-01 (operator decision 2026-11-28).
+          menu:
+            - id: edit_details
+              label: "{strings.screens.documents.action_edit}"
+              accessibility_label: "{strings.screens.documents.action_edit}"
+              testTag: documents_edit
+              server_enforced_permission: UPDATE_DOCUMENT
+              on_click:
+                action: edit_document
+                action_contract:
+                  effect: call_api
+                  library_refs: [ktorfit, store5]
+                  description: "Opens a bottom sheet pre-filled with name and description; Save re-sends the current file with the new details (Fineract's PUT replaces the file too) and reports the outcome, with the server's reason if refused."
+                  action_contract_hash: "documents-edit"
+                  action_contract_author: "claude-via-idea-feature-enrich"
+                  action_contract_authored_at: "2026-11-28T00:00:00Z"
+            - id: replace_file
+              label: "{strings.screens.documents.action_replace}"
+              accessibility_label: "{strings.screens.documents.action_replace}"
+              testTag: documents_replace
+              server_enforced_permission: UPDATE_DOCUMENT
+              on_click:
+                action: replace_document
+                action_contract:
+                  effect: navigate
+                  library_refs: []
+                  description: "Opens the upload form for this document (documentUpload with its id): pick the new file, check name and description, send; the list re-reads once on return."
+                  action_contract_hash: "documents-replace"
+                  action_contract_author: "claude-via-idea-feature-enrich"
+                  action_contract_authored_at: "2026-11-28T00:00:00Z"
+            - id: delete
+              label: "{strings.screens.documents.action_delete}"
+              accessibility_label: "{strings.screens.documents.action_delete}"
+              testTag: documents_delete
+              server_enforced_permission: DELETE_DOCUMENT
+              tone: destructive
+              on_click:
+                action: confirm_delete_document
+                action_contract:
+                  effect: delete
+                  library_refs: [ktorfit, store5]
+                  description: "Opens a bottom sheet naming the document; on confirm deletes it on the server and removes it from the list; a refusal keeps it and shows the server's reason."
+                  action_contract_hash: "documents-delete"
+                  action_contract_author: "claude-via-idea-feature-enrich"
+                  action_contract_authored_at: "2026-11-28T00:00:00Z"
+
+  - id: upload_fab
+    type: fab
+    testTag: documents_upload_fab
+    states: [content]
+    hidden_when: "offline"
+    server_enforced_permission: CREATE_DOCUMENT
+    label: "{strings.screens.documents.upload_title}"
+    accessibility_label: "{strings.screens.documents.upload_title}"
+    description: >
+      Extended floating action button at the bottom end: upload icon + "Upload documents". Shown once
+      the record has documents (the empty state carries its own upload tile).
+    on_click:
+      action: open_upload
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens the upload form for a new document (documentUpload): pick the file, the name pre-fills with its derived title, add a description, send; the list re-reads once on return."
+        action_contract_hash: "documents-upload-fab"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-28T00:00:00Z"
+
+  - id: upload_tile
+    type: card
+    testTag: documents_upload
+    states: [empty]
+    server_enforced_permission: CREATE_DOCUMENT
+    title: "{strings.screens.documents.upload_title}"
+    accessibility_label: "{strings.screens.documents.upload_title}"
+    description: >
+      Under the empty-state copy: an outlined "Upload documents" tile with an upload icon and the
+      accepted types. Offered only online.
+    on_click:
+      action: open_upload
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens the upload form for a new document (documentUpload), the same flow as the Upload FAB; the list re-reads once on return."
+        action_contract_hash: "documents-upload"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-28T00:00:00Z"
+
+  - id: empty_state
+    type: empty_state
+    testTag: documents_empty
+    states: [empty]
+    title: "{strings.screens.documents.empty_title}"
+    subtitle: "{strings.screens.documents.empty_body}"
+
+  - id: screen_error_retry
+    type: error_state
+    testTag: documents_error
+    states: [error]
+    title: "{strings.screens.documents.error_title}"
+    label: "{strings.screens.documents.retry}"
+    accessibility_label: "{strings.screens.documents.retry}"
+    on_click:
+      action: retry
+      action_contract:
+        effect: call_api
+        library_refs: [ktorfit, store5]
+        description: "Re-requests the record's document list after it failed to load, returning to content or empty on success."
+        action_contract_hash: "documents-retry"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-28T00:00:00Z"
+
+# ──────────────── LAYOUT ────────────────
+layout:
+  order: [top_bar, offline_strip, toolbar, category_chips, document_grid, upload_fab]
+  breakpoints:
+    compact: "< 600dp — one card per row; toolbar search full width with sort + toggle beside it"
+    medium: "600–840dp — two cards per row"
+    expanded: "≥ 840dp — three cards per row, four on wide screens; content capped near 1200dp"
+
+# ──────────────── ACCESSIBILITY ────────────────
+a11y:
+  - "icon-only buttons carry labels: View, Download, More actions"
+  - "the Upload FAB carries its label as its accessibility name"
+  - "cards are focusable; actions trigger with Enter / Space"
+  - "category is shown as text, not colour alone"
+  - "file type and number badges are read with the title"

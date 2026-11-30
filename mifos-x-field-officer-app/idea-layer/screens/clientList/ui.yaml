@@ -1,0 +1,404 @@
+# clientList — UI contract. AUTHORED via /idea-plan-add 2026-11-30 and enriched in the same pass
+# (/idea-feature-enrich clientList) from the list UI audit of the real Fineract responses
+# (GET /clients?paged=true&offset=0&limit=100, Fineract 1.17.0-SNAPSHOT, 2026-11-30).
+#
+# The Clients TAB ROOT (source: feature/client — ClientListRoute, list/ClientListScreen.kt). One card
+# language is shared with groupList and centerList: a labelled status chip (never colour alone), the
+# loan officer, external ID and active-since / submitted date — all read from the list response, no
+# per-row request. Clients add an initials avatar (business icon for legal form Entity), the mobile
+# number and the client type / classification tag.
+#
+# Kept from the shipped screen: no own TopAppBar (the dashboard shell draws one), search + filter
+# toggle row, filter panel with sort chips / office chips / Clear filters, pull-to-refresh, the Create
+# client FAB, onClientClick → ClientProfileRoute, onCreateClient → CreateNewClientRoute, and every
+# existing ClientListTestTags value (new tags are added in the same `client-list:<name>` form).
+
+schema_version: "3.1"
+screen_id: clientList
+name: Clients
+status: enriched
+archetype: index_list
+
+shell:                         # tab root inside the dashboard shell — the shell owns the bar and the tabs
+  bottom_navigation_visible: true
+  top_app_bar_visible: false   # the dashboard shell draws one bar (hamburger + search + notifications)
+  fab_visible: true            # Create client — content, empty, filtered_empty and offline
+  drawer_accessible: true
+  top_app_bar:
+    title_source: shell
+    title: "{strings.screens.clientList.title}"
+    leading: none
+    trailing_actions: []
+
+business_logic:
+  kind: crud
+  processing_kind: on_demand
+  library_refs: []
+  external_library_refs: [ktorfit, store5, room]
+  required_modules: [core/data, core/model, core/network, core/store, core/database, core/designsystem, feature/client]
+  description: >-
+    Lists the clients the officer can see (one cached read of GET /clients, up to 100 rows) and lets
+    the officer find one by name, account number or external ID, narrow by status and office, and sort
+    by name, account number, activation date or external ID. Status counts, the office options and the
+    result count are derived from the loaded rows; card text (initials, officer name flipped to
+    "First Last", active-since or submitted date, type / classification tag) is derived by pure
+    functions. Tapping a card opens the client profile; the FAB opens the create-client form.
+
+feature_profile:
+  combo_id: read_detail          # single key (Unit) → asScreenStream → stateIn(WhileSubscribed(5000)); the
+                                 # whole roster is one read, filtered client-side (not a PageKey stream)
+  facets: [content, offline]
+  archetype: screen-content      # RefreshableScreenContent over ScreenState<List<Client>> — not PagingScreenContent
+  store_archetype: NETWORK_WITH_CACHE   # ClientRepositoryImpl.clientsStream: FetchPolicy.NETWORK_WITH_CACHE over the "clients" Store (Room SoT)
+  recipe_ref: FEATURE_LAYER_BUILD_GUIDE
+  heal: auto
+  profile_hash: scaffold-default
+
+# ──────────────── STATES ────────────────
+states: [loading, content, empty, filtered_empty, error, offline]
+initial_state: loading
+
+state_detail:
+  - id: loading
+    components: [toolbar, status_chips, client_skeletons]
+    note: "six skeleton cards in the grid shape; status chips render without counts"
+  - id: content
+    components: [toolbar, status_chips, filter_panel, result_count, client_grid, create_fab]
+    demo_data: &content
+      totalClients: 8
+      shownClients: 8
+  - id: empty
+    components: [toolbar, empty_state, create_fab]
+    note: "the server returned no clients at all — search, chips and filters are hidden; the FAB stays"
+  - id: filtered_empty
+    components: [toolbar, status_chips, filter_panel, result_count, filtered_empty_state, create_fab]
+    note: "rows loaded but the search / status / office filters match none — distinct from empty"
+    demo_data:
+      totalClients: 8
+      shownClients: 0
+      query: "Gutiérrez"
+  - id: error
+    components: [toolbar, screen_error_retry]
+    note: "the read failed with nothing cached; Retry clears filters first when any are set, else re-reads"
+  - id: offline
+    components: [offline_banner, toolbar, status_chips, filter_panel, result_count, client_grid, create_fab]
+    note: "cached roster renders under the banner; search, chips, sort and card taps keep working on the cache"
+    demo_data: *content
+
+visual_assets: []   # roster rows are data; avatars are text initials or a Material icon, empty states are copy + icon
+
+# ──────────────── COMPONENTS ────────────────
+components:
+  - id: offline_banner
+    type: banner
+    testTag: "client-list:offline"
+    states: [offline]
+    title: "{strings.screens.clientList.offline_body}"
+    description: "Full-width tertiary-container strip above the toolbar with a cloud-off icon: the list is the saved copy."
+
+  - id: toolbar
+    type: toolbar
+    testTag: "client-list:toolbar"
+    description: >
+      One row under the shell bar: the search field fills the width (search icon leading, clear icon
+      trailing once text is typed) and the filter toggle icon button sits after it. Hidden in the empty
+      state (there is nothing to search).
+    items:
+      - id: search
+        type: text_field
+        label: "{strings.screens.clientList.search_hint}"
+        accessibility_label: "{strings.screens.clientList.search_hint}"
+        validation: none   # free-text filter over the loaded rows; nothing reaches the server
+        testTag: "client-list:search"
+        matches: [displayName, accountNo, externalId]
+        on_change:
+          action: query_changed
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Filters the loaded clients as the officer types, matching name, account number or external ID (CURP) without case; the clear icon empties the query."
+            action_contract_hash: "client-list-search"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T00:00:00Z"
+      - id: filter_toggle
+        type: icon_button
+        icon: filter_list
+        label: "{strings.screens.clientList.filters}"
+        accessibility_label: "{strings.screens.clientList.filters}"
+        testTag: "client-list:filter-toggle"
+        selected_when: "the filter panel is open or a sort / office filter is active (filled tonal style + dot)"
+        on_click:
+          action: toggle_filters
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Shows or hides the filter panel with the sort chips, office chips and Clear filters; the status chip row stays visible either way."
+            action_contract_hash: "client-list-filter-toggle"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T00:00:00Z"
+
+  - id: status_chips
+    type: chip_row
+    testTag: "client-list:status-filter"
+    states: [loading, content, filtered_empty, offline]
+    scroll: horizontal
+    accessibility_label: "{strings.screens.clientList.status_filter}"
+    options:
+      - { key: all,       label: "{strings.screens.clientList.status_all}",       testTag: "client-list:status-all" }
+      - { key: active,    label: "{strings.screens.clientList.status_active}",    codes: [clientStatusType.active],    testTag: "client-list:status-active" }
+      - { key: pending,   label: "{strings.screens.clientList.status_pending}",   codes: [clientStatusType.pending],   testTag: "client-list:status-pending" }
+      - { key: closed,    label: "{strings.screens.clientList.status_closed}",    codes: [clientStatusType.closed],    testTag: "client-list:status-closed" }
+      - { key: rejected,  label: "{strings.screens.clientList.status_rejected}",  codes: [clientStatusType.rejected],  testTag: "client-list:status-rejected",  shown_when: "count > 0" }
+      - { key: withdrawn, label: "{strings.screens.clientList.status_withdrawn}", codes: [clientStatusType.withdrawn], testTag: "client-list:status-withdrawn", shown_when: "count > 0" }
+    description: >
+      ALWAYS visible under the toolbar (not inside the filter panel): a horizontally scrolling row of
+      single-select filter chips "All (8) · Active (7) · Pending (1) · Closed (0)", plus Rejected and
+      Withdrawn only when a loaded row has that status. Each count is the loaded rows that pass the
+      current search and office filter with that status, so a chip predicts what tapping it shows. The
+      selected chip is filled primary-container with a check; All is selected by default. Counts render
+      as plain text "(n)" after the label — never a colour-only badge.
+    on_click:
+      action: status_selected
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Narrows the list to the tapped status (matched by status code, so a translated label still filters); All clears it. Combines with search and the office filter."
+        action_contract_hash: "client-list-status-filter"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T00:00:00Z"
+
+  - id: filter_panel
+    type: panel
+    testTag: "client-list:filters"
+    states: [content, filtered_empty, offline]
+    visible_when: "filter toggle open"
+    description: >
+      Expands under the status chips. Label "Sort by" then a row of single-select chips Name · Account
+      no. · Activation date · External ID; label "Office" then one chip per office present in the loaded
+      rows (multi-select); a Clear filters text button at the end. Tapping the selected sort chip clears
+      the sort (back to server order).
+    items:
+      - id: sort_chips
+        type: chip
+        testTag: "client-list:sort"
+        options:
+          - { key: name,            label: "{strings.screens.clientList.sort_name}",            order: "displayName, case-insensitive A→Z", testTag: "client-list:sort-name" }
+          - { key: account_number,  label: "{strings.screens.clientList.sort_account}",         order: "accountNo ascending",                 testTag: "client-list:sort-account" }
+          - { key: activation_date, label: "{strings.screens.clientList.sort_activation_date}", order: "activationDate newest first; pending clients (no activation date) last", testTag: "client-list:sort-activation" }
+          - { key: external_id,     label: "{strings.screens.clientList.sort_external_id}",     order: "externalId ascending; clients without one last", testTag: "client-list:sort-external-id" }
+        on_click:
+          action: sort_changed
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Re-orders the visible clients by the tapped key (name, account number, activation date newest first, or external ID); tapping the active sort clears it back to server order."
+            action_contract_hash: "client-list-sort"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T00:00:00Z"
+      - id: office_chips
+        type: chip
+        testTag: "client-list:office"
+        options_from: "distinct officeName over the loaded rows, sorted"
+        on_click:
+          action: office_toggled
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Adds or removes the tapped office from the office filter; with no office selected every office shows. Options come from the loaded rows, never a second request."
+            action_contract_hash: "client-list-office-filter"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T00:00:00Z"
+      - id: clear_filters
+        type: button
+        variant: text
+        label: "{strings.screens.clientList.clear_filters}"
+        accessibility_label: "{strings.screens.clientList.clear_filters}"
+        testTag: "client-list:clear-filters"
+        on_click:
+          action: filters_cleared
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Clears the search text, the status chip (back to All) and the office filter in one tap; the sort is left as chosen."
+            action_contract_hash: "client-list-clear-filters"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T00:00:00Z"
+
+  - id: result_count
+    type: text
+    testTag: "client-list:count"
+    states: [content, filtered_empty, offline]
+    text_unfiltered: "{strings.screens.clientList.count_all}"        # "8 clients" (plural-aware)
+    text_filtered: "{strings.screens.clientList.count_filtered}"     # "3 of 8 clients"
+    description: "One label-medium line in onSurfaceVariant above the grid: the total when nothing filters, \"n of total\" while any search, status or office filter is on. Announced politely when it changes."
+
+  - id: client_skeletons
+    type: shimmer
+    testTag: "client-list:skeleton"
+    states: [loading]
+    count: 6
+    description: "Six cards in the client card's shape (avatar circle, two text bars, a chip pill) in the same 1 / 2 / 3 column grid."
+
+  - id: client_grid
+    type: grid
+    testTag: "client-list:list"
+    states: [content, offline]
+    pull_to_refresh:
+      testTag: "client-list:refresh"
+      on_pull:
+        action: refresh
+        action_contract:
+          effect: call_api
+          library_refs: [ktorfit, store5]
+          description: "Forces a fresh GET /clients past the cache so a client closed or removed on the server stops showing; offline it ends at once and keeps the cached rows."
+          action_contract_hash: "client-list-refresh"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T00:00:00Z"
+    columns: { compact: 1, medium: 2, expanded: 3 }
+    description: >
+      Client cards in a grid: one per row on a phone, two on a tablet, three on wide screens, with
+      bottom padding so the Create client FAB never covers the last card. Each card is an outlined
+      surface card with the medium corner shape; the whole card is the tap target, no trailing chevron.
+      Card, top to bottom: row 1, a circular avatar with the client's initials on primary-container
+      ("MH" for María Guadalupe Hernández López; a storefront icon on secondary-container for a business
+      client such as "Abarrotes La Esperanza SA de CV"), the display name in title weight up to two
+      lines, and at the end a small status pill with an icon and a word: "Active" (green-tinted
+      secondary container, check icon), "Pending" (amber tertiary container, clock icon), "Closed"
+      (neutral grey). Row 2, muted small tabular numerals: "#000000001 · HELM850312MDFRPR01" (external
+      ID only when present). Row 3, a wrapping meta row of small icons with labels: person icon "Irving
+      Zepeda", calendar icon "Active since 12 Feb 2024" (or "Submitted 2 Apr 2025" for a pending
+      client), phone icon "55 1234 5678" when a mobile number is present. Row 4, when present, a small
+      outlined tag "Comerciante · Ciclo 2". Colour is never the only status signal.
+    item:
+      id: client_card
+      type: card
+      testTag: "client-list:card"
+      testTag_per_row: "client-list:card-{id}"
+      description: >
+        Leading: a 40dp circular avatar with the client's initials on primary-container (first letter of
+        the first name + first letter of the last name: "María Guadalupe" "Hernández López" → MH); legal
+        form Entity shows a business (storefront) icon on secondary-container instead. Headline row: the
+        display name in title-medium, up to two lines, and the status chip at the end. Line 2 in
+        body-small tabular numerals, onSurfaceVariant: "#000000001 · HELM850312MDFRPR01" (external ID
+        only when present). Meta row of small 16dp icons + label-medium text, wrapping as needed: person
+        icon + loan officer "Irving Zepeda"; calendar icon + "Active since 12 Feb 2024" — or "Submitted
+        2 Apr 2025" when the client is pending; phone icon + "55 1234 5678" when a mobile number is
+        present. Last, when present, a small outlined tag with the client type and classification
+        "Comerciante · Ciclo 2". The office line appears only when the loaded rows span more than one
+        office.
+      fields:
+        - { key: avatar, from: "legalForm.code == legalFormType.entity ? business icon : initials(firstname, lastname)", note: "initials fall back to the first two words of displayName (fullname for entities); uppercase, accents kept (Á stays Á)" }
+        - { key: name, from: "displayName" }
+        - { key: status_chip, from: "status.code → label + tone", note: "see status_chip" }
+        - { key: account, from: "accountNo", format: "#{accountNo}" }
+        - { key: external_id, from: "externalId", optional: true, note: "CURP for persons" }
+        - { key: officer, from: "staffName", format: "flip 'Last, First' → 'First Last'; a name without a comma is shown as-is", optional: true, note: "row hidden when the client has no staff (staffName absent)" }
+        - { key: date, from: "activationDate when present → 'Active since d MMM yyyy'; else timeline.submittedOnDate → 'Submitted d MMM yyyy'", note: "Fineract [y, m, d] arrays; formatted in the device locale" }
+        - { key: mobile, from: "mobileNo", optional: true, format: "Mexico 10-digit grouping 2-4-4 (55 1234 5678); other lengths as received" }
+        - { key: type_tag, from: "clientType.name · clientClassification.name", optional: true, note: "either part may be absent; the API sends {} when unset — hidden when both are empty" }
+        - { key: office, from: "officeName", shown_when: "distinct officeName over loaded rows > 1" }
+      status_chip:
+        testTag: "client-list:status-chip"
+        tones:
+          clientStatusType.active:    { tone: success, container: secondaryContainer, content: onSecondaryContainer, icon: check_circle }
+          clientStatusType.pending:   { tone: warning, container: tertiaryContainer,  content: onTertiaryContainer,  icon: schedule }
+          clientStatusType.closed:    { tone: neutral, container: surfaceVariant,     content: onSurfaceVariant,     icon: block }
+          clientStatusType.rejected:  { tone: error,   container: errorContainer,     content: onErrorContainer,     icon: cancel }
+          clientStatusType.withdrawn: { tone: error,   container: errorContainer,     content: onErrorContainer,     icon: undo }
+        label: "localized string for the status code (clientStatusType.active → Active); an unknown code shows the server's status.value"
+        description: "Small rounded pill with a 14dp icon and the status word; colour is never the only signal."
+      on_click:
+        action: open_client
+        action_contract:
+          effect: navigate
+          library_refs: []
+          description: "Opens the tapped client's profile (ClientProfileRoute with the client id) — the same destination the list opened before the redesign; works offline on cached rows."
+          action_contract_hash: "client-list-open-client"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T00:00:00Z"
+
+  - id: create_fab
+    type: fab
+    testTag: "client-list:create"
+    states: [content, empty, filtered_empty, offline]
+    icon: add
+    label: "{strings.screens.clientList.create}"
+    accessibility_label: "{strings.screens.clientList.create}"
+    description: "Primary floating action button at the bottom end with an add icon; collapses to icon-only while the grid scrolls down and extends to \"Create client\" at the top."
+    on_click:
+      action: create_client
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens the create-client form (CreateNewClientRoute, no arguments — the form reads the tenant template itself); a client created there joins the roster without a manual refresh."
+        action_contract_hash: "client-list-create"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T00:00:00Z"
+
+  - id: empty_state
+    type: empty_state
+    testTag: "client-list:empty"
+    states: [empty]
+    icon: group
+    title: "{strings.screens.clientList.empty_title}"
+    subtitle: "{strings.screens.clientList.empty_body}"
+    description: "Centred people icon, \"No clients yet\" and a one-line hint pointing at the Create client button."
+
+  - id: filtered_empty_state
+    type: empty_state
+    testTag: "client-list:filtered-empty"
+    states: [filtered_empty]
+    icon: search_off
+    title: "{strings.screens.clientList.filtered_empty_title}"
+    subtitle: "{strings.screens.clientList.filtered_empty_body}"
+    action:
+      id: filtered_empty_clear
+      type: button
+      variant: tonal
+      label: "{strings.screens.clientList.clear_filters}"
+      accessibility_label: "{strings.screens.clientList.clear_filters}"
+      testTag: "client-list:filtered-empty-clear"
+      on_click:
+        action: filters_cleared
+        action_contract:
+          effect: transform_state
+          library_refs: []
+          description: "Clears the search, the status chip and the office filter so the full roster shows again; the sort is left as chosen."
+          action_contract_hash: "client-list-filtered-empty-clear"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T00:00:00Z"
+
+  - id: screen_error_retry
+    type: error_state
+    testTag: "client-list:error"
+    states: [error]
+    title: "{strings.screens.clientList.error_title}"
+    label: "{strings.screens.clientList.retry}"
+    accessibility_label: "{strings.screens.clientList.retry}"
+    on_click:
+      action: retry
+      action_contract:
+        effect: call_api
+        library_refs: [ktorfit, store5]
+        description: "Clears active filters first when any are set (a filter can make a working read look failed); otherwise re-runs GET /clients and returns to content or empty."
+        action_contract_hash: "client-list-retry"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T00:00:00Z"
+
+# ──────────────── LAYOUT ────────────────
+layout:
+  order: [offline_banner, toolbar, status_chips, filter_panel, result_count, client_grid, create_fab]
+  horizontal_padding: 16dp
+  breakpoints:
+    compact: "< 600dp — one card per row; toolbar full width"
+    medium: "600–840dp — two cards per row"
+    expanded: "≥ 840dp — three cards per row; content capped near 1200dp and centred"
+
+# ──────────────── ACCESSIBILITY ────────────────
+a11y:
+  - "status is spoken as text with the name: \"María Guadalupe Hernández López, Active\" — colour is never the only signal"
+  - "the filter toggle is announced as \"Filters\" (not the screen title) with its expanded / collapsed state"
+  - "status chips announce label, count and selected state: \"Pending, 1 client, selected\""
+  - "the result count is a polite live region"
+  - "the whole card is one focusable button whose label joins name, status, account number and officer"
+  - "avatar initials are decorative (the name is already read)"

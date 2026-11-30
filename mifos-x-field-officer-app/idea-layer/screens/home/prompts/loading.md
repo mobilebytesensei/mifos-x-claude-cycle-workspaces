@@ -1,12 +1,12 @@
 ---
-ui_yaml_sha: 4713cbb99bfa625ab87c0226c812d0245dace5264a36e234ce2aad5db0fac330
+ui_yaml_sha: 73d62721f6c92cb496b0f706e89ba3457e601bc86be373a4fa13660e7478cc77
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
-app_shell_hash: 89077f8f960080911cf9c2b934ba619c11591fcb24da55987a5a1bb79f349739
-design_read_hash: 
-content_hash: 9a29008aa1024ef58b8295f44bfd6d14b11f3feea629fafd95b23c6c5ef5fc4f
+app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
+design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
+content_hash: 176e993a38d962125a335f79d86b8ab88c984430425a49a4faad7cead7daa278
 
-design_read_aesthetic: taste-default
-design_read_dials: {variance: 7, motion: 6, density: 4}
+design_read_aesthetic: minimalist-ui
+design_read_dials: {variance: 3, motion: 2, density: 6}
 aesthetic_variant_override: null
 archetype: skeleton_screen
 
@@ -24,70 +24,38 @@ craft_rules_version: v1.5.0
 
 # home — loading state
 
-> Auto-generated from screens/home/ui.yaml @ SHA 56aa715f4bdb0ec3
+> Auto-generated from screens/home/ui.yaml @ SHA 7961bfc61dd7cd54
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
 ↓↓↓ MOCKUP PROMPT
 
-> DO NOT invent navigation, tabs, or screens beyond the declared app-shell (Home, Clients, Centers, Groups) plus the composition below. Every nav item you render MUST come from that list.
-> Only elements that navigate or perform an action may look tappable (cursor, ripple, pressed state). DO NOT add tap affordances to decorative content — page titles, section headings, avatars, standalone icons, badges, and static labels are NOT interactive.
-> The concrete figures below are REALISTIC SAMPLE (demo) data, not fixed values — render believable content of the same KIND and MAGNITUDE (currency amounts, counts, percentages, names, timestamps). Exact reproduction is NOT required; realism and consistency ARE. Never use lorem, generic numbered placeholders, or empty content.
-> **EXCEPTION — RENDER VERBATIM, NEVER SUBSTITUTE.** The licence above does NOT apply to any of the following, which must appear EXACTLY as declared, character for character, or be omitted entirely: emergency / crisis / helpline numbers and shortcodes (e.g. 988, 741741) and the ORGANISATION NAMES attached to them · legal, consent, privacy and medical-disclaimer text · medication names and dosages · security codes, auth codes and account identifiers. For these, a plausible substitute is a FABRICATION, not realism: inventing or renaming a crisis line sends a person in danger to something that does not answer. If such a value is absent from the declared data, render the element EMPTY and leave it visibly unresolved — never fill the gap with an invented one.
-> **NO INVENTED CLAIMS OR CONTENT.** Render only what the Composition, Layout, Shell and demo data below declare. Do NOT add: rankings or superlatives ("#1", "best", "most trusted"), guarantees or percentages ("100% fit", "zero fee", "on-time guarantee"), certifications, approvals or permits, awards, testimonials or ratings, copyright lines, years or legal entity names, navigation items, footer links, sections, badges or features not listed, and product, vehicle or brand model names not given. If space remains, leave it as calm whitespace; never fill it with invented copy.
+Design the loading state of the Home screen for **MifosXDroid**, a trust-first field dashboard for microfinance loan officers managing client portfolios outdoors on Android phones.
 
-## Archetype: skeleton_screen
+Palette: background #FAFAFB, surface #FAFAFB, onSurface #0F172A, onSurfaceVariant #475569, primary #4338CA, primaryContainer #E0E7FF, secondary #059669, secondaryContainer #D1FAE5, tertiary #D97706, shimmerBase #F1F5F9, shimmerHighlight #E2E8F0, outlineVariant #CBD5E1, moneyNegative #B3261E.
 
-## Layout
-- type: scrollable_column
-- padding: default
-- alignment: start
-- responsive (RULE-MOCKUP-RESPONSIVE-001): fluid full-width layout with no fixed-width root and no phone-width max-width cap (never a bare max-w-md or fixed pixel max-width root). Compact (window under 600 wide): single column of skeleton cards in content order (collections, work queue, meetings, portfolio with 2-column tile skeletons, quick actions 4-column skeleton grid, recent). Medium (600 to 840 wide): header spans full width; below it TWO columns of skeletons mirroring the content layout: left = collections, work queue, meetings; right = portfolio, quick actions, recent. Expanded (840 wide and up): the same two-column split inside a centred content container capped near 1200 wide (max-w-7xl) with wider gutters. Use Tailwind md:/lg: breakpoints. Any phone size is a proportion reference only, never the canvas.
+Shell: bottom navigation bar (compact, 56dp tall) with four destinations Home, Clients, Centers, Groups; hairline top divider #CBD5E1, fill #FAFAFB; md: navigation rail 72dp wide replaces bottom bar, same four destinations vertically stacked, active indicator pill fill #E0E7FF; top app bar 64dp visible; no FAB; no drawer; avatar suppressed this state.
 
-## Composition (top → bottom)
-1. **header** (#header) — title: "Good morning, Irving", subtitle: "CENTRAL · Mon 26 Oct 2026 · Mifos field officer gateway", right_actions: [Profile, settings]
-2. **shimmer** (#card_skeletons)
+**Component 1 - Top App Bar** (64dp tall, full width): One flat row on #FAFAFB with hairline bottom divider #CBD5E1. Vertically centred items on the same 64dp baseline: Mifos X logo mark 24dp square, then "MifosXDroid" Outfit Medium 18sp #0F172A, then a 60dp x 20dp connection pill (filled dot 6dp #059669 + "Online" Outfit 11sp #059669, fill #D1FAE5, 10dp radius). Right-aligned 48dp icon buttons: Search icon #0F172A, Notifications bell #0F172A with 8dp badge fill #B3261E. Avatar is HIDDEN in this dashboard skeleton_screen loading state; no settings gear anywhere in the bar.
 
-## State-specific behavior
-- Show shimmer/skeleton loaders matching the content layout block-for-block — no real text, no images. This is the screen's initial state.
+**Component 2 - Greeting Header** (80dp tall, full width, 16dp horizontal padding, 8dp top margin): Text-only block below the top bar. Title "Good morning, Irving" Outfit SemiBold 22sp #0F172A. One muted meta line Outfit Regular 13sp #475569: "CENTRAL · Mon 26 Oct 2026 · Mifos field officer gateway". Tonal scope chip "My portfolio" Outfit Medium 12sp #4338CA, fill #E0E7FF, 16dp radius, 8dp vertical / 12dp horizontal padding. No avatar, no settings icon, no action buttons here.
 
-## Content source manifest
-- (no demo collections bound for this state)
+**Component 3 - Collections Card Skeleton** (card, full width minus 32dp insets, 12dp radius, hairline outline #CBD5E1, 16dp padding, 16dp top margin): Shimmer placeholder for the Today's Collections card. Card header row: 140dp x 16dp shimmer start, 112dp x 14dp shimmer end. Body: 2 x 2 KPI grid, four cells each 56dp tall; each cell: 48dp x 12dp label shimmer top, 80dp x 20dp value shimmer below, 8dp cell gap. Grid stays 2-column on compact and wider breakpoints. Shimmer base #F1F5F9, highlight pulse #E2E8F0, 1200ms horizontal sweep, 6dp radius per piece.
 
-## Components (vocabulary used in this prompt)
-- header
-- shimmer
+**Component 4 - Work Queue Card Skeleton** (card, full width minus 32dp insets, 12dp radius, hairline outline #CBD5E1, 16dp padding, 12dp top margin): Six 56dp compact row shimmers for Checker inbox, Awaiting approval, Awaiting disbursal, Pending clients, Reschedules, Drafts. Each row: 36dp x 36dp rounded icon shimmer (8dp radius) start-aligned, 160dp x 14dp label shimmer centre, 48dp x 20dp count chip shimmer end-aligned. Hairline #CBD5E1 divider between rows. Shimmer base #F1F5F9, highlight #E2E8F0, staggered 80ms offset per row.
 
-## Shell (app-shell resolved for this state)
-- Home: navigates to home
-- Clients: navigates to clients
-- Centers: navigates to centers
-- Groups: navigates to groups
-- Render MUST keep nav/bar elements consistent with the list above — present or absent, never partial.
+**Component 5 - Meetings Card Skeleton** (card, full width minus 32dp insets, 12dp radius, hairline outline #CBD5E1, 16dp padding, 12dp top margin): Three 64dp meeting row shimmers. Each row: 40dp x 40dp avatar shimmer (8dp radius) left, then 140dp x 14dp name shimmer and 100dp x 12dp kind shimmer stacked right, 4dp gap between lines. 8dp vertical gap between rows. Shimmer base #F1F5F9, highlight #E2E8F0, 1200ms sweep.
 
-## Tokens (design-tokens roles consumed)
-- Colors: primary / secondary / surface / on-surface / on-surface-variant / error (M3 standard roles).
-- Typography: body-large / title-large (M3 standard roles).
-- Spacing: gap.sm / gap.md / gap.lg.
-- ALL token references are by name from the uploaded design system — no hex literals, no inline size values.
+**Component 6 - Portfolio Card Skeleton** (card, full width minus 32dp insets, 12dp radius, hairline outline #CBD5E1, 16dp padding, 12dp top margin): Card header row: 140dp x 16dp shimmer start, 112dp x 14dp shimmer end. 2-column tile grid of nine figure shimmers; md: 3 columns. Each tile 64dp tall: 100dp x 12dp label shimmer top, 80dp x 20dp value shimmer below, 8dp between, 12dp between tiles. Shimmer base #F1F5F9, highlight #E2E8F0, 1200ms sweep.
 
-## Self-Validation Checklist (MANDATORY)
+**Component 7 - Quick Actions Shimmer** (full width minus 32dp insets, 12dp top margin): Four 56dp circle shimmers in a single row on compact, each with a 48dp x 12dp label shimmer centred below; md: 7 circles in one row. 16dp gap between items. Shimmer base #F1F5F9, highlight #E2E8F0, 1200ms sweep.
 
-Before returning the rendered mockup, verify ALL of these are true. If any fails, FIX the output and re-render.
+**Component 8 - Recent Records Shimmer** (card, full width minus 32dp insets, 12dp radius, hairline outline #CBD5E1, 16dp padding, 12dp top margin): Header: 100dp x 16dp shimmer. Four 56dp row shimmers: 32dp x 32dp square avatar shimmer (8dp radius) left, 140dp x 14dp title shimmer and 80dp x 12dp kind shimmer stacked right, 4dp between lines. Hairline #CBD5E1 divider between rows. Shimmer base #F1F5F9, highlight #E2E8F0, staggered 80ms per row.
 
-- [ ] **Per-state shape:** the render shows ONLY this state ("loading"). Do not blend multiple states into one mockup.
-- [ ] **Realistic content:** every text label and data point is realistic, believable, and consistent with the ILLUSTRATIVE sample content above (this project's own domain). Figures may differ from the samples as long as they are realistic and of the same kind/magnitude — verbatim reproduction is NOT required. NO lorem, NO generic numbered placeholders, NO empty strings.
-- [ ] **Token fidelity:** colors come from the uploaded design system (primary/secondary/surface/etc.) by name; spacing comes from declared scale tokens. No invented hex codes, no invented size literals.
-- [ ] **Component vocabulary:** every component in the render maps to a named design-system component (Card, FAB, BottomBar, etc.) — no invented or off-system components.
-- [ ] **Archetype honored:** the layout follows the "skeleton_screen" archetype skeleton — composition order top → bottom matches the Composition section.
-- [ ] **App-shell parity:** if a bottom nav, top app bar, or FAB appears in the render, it matches the resolved shell from the app-shell config. Shell elements are either present-and-consistent OR absent — never partial.
-- [ ] **Every affordance leads somewhere:** each button, link, tab and card that LOOKS interactive resolves to a real destination — a route in this project or a section on this page. Nothing is decorative-but-clickable, and nothing points at a page that does not exist.
-- [ ] **No em-dashes:** the rendered output contains NO em-dash character. Use a colon, a comma, or a full stop instead — including inside <title>, headings, and any separator between a page name and the brand name.
-- [ ] **One shape system:** corner radii come from at most THREE distinct values across the whole render. Do not mix many radii.
-- [ ] **Responsive (compact/medium/expanded):** single column below 600 wide; at md: (600 to 840 wide) the declared two-column split; at lg: (840 wide and up) two columns in a centred container capped near 1200 wide. The root is fluid full-width, never capped at phone width.
+**Component 9 - Bottom Navigation Bar** (56dp tall, full width, compact only; md: navigation rail): Hairline top divider #CBD5E1, fill #FAFAFB. Home active: icon 24dp + label Outfit 12sp both #4338CA, 48dp x 48dp touch target, fill #E0E7FF active indicator. Clients, Centers, Groups inactive: icon + label both #475569. md: 72dp wide rail fixed left, active destination with #E0E7FF pill indicator behind icon.
 
-If any of these fail and the fix isn't clear → halt rendering and surface "Self-validation failed at: {checkpoint}."
+DO NOT use em-dash anywhere in text. DO NOT make any headline >3 lines or any subtitle >25 words. DO NOT break the page theme between sections. DO NOT place light text on light buttons or dark text on dark buttons.
 
-Return ONLY when all 10 checkpoints pass.
+Calm and unhurried on a near-white #FAFAFB canvas, every flat card outlined at 1dp #CBD5E1 and 12dp radius, the composed patience of a regulated field tool at first open. The indigo #4338CA appears only in the Online pill tint, the scope chip, and the active Home tab, leaving every other surface to the shimmer: #F1F5F9 breathing to #E2E8F0 at 1200ms, steady and professional, calibrated to the minimalist-ui aesthetic of a data-dense outdoor screen.
 
 ↑↑↑ MOCKUP PROMPT

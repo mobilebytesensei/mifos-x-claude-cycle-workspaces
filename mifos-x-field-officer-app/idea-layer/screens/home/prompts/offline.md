@@ -1,12 +1,12 @@
 ---
-ui_yaml_sha: 4713cbb99bfa625ab87c0226c812d0245dace5264a36e234ce2aad5db0fac330
+ui_yaml_sha: 73d62721f6c92cb496b0f706e89ba3457e601bc86be373a4fa13660e7478cc77
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
-app_shell_hash: 89077f8f960080911cf9c2b934ba619c11591fcb24da55987a5a1bb79f349739
-design_read_hash: 
-content_hash: dbf0a93133ce0f34928daadd10a30efecb9124639edd70df94de239afa8094f0
+app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
+design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
+content_hash: 53cf426a599ccf18cd0b18fca0148d4899b33fafbd1d2f1f19e734d58a4f0791
 
-design_read_aesthetic: taste-default
-design_read_dials: {variance: 7, motion: 6, density: 4}
+design_read_aesthetic: minimalist-ui
+design_read_dials: {variance: 3, motion: 2, density: 6}
 aesthetic_variant_override: null
 archetype: dashboard
 
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # home — offline state
 
-> Auto-generated from screens/home/ui.yaml @ SHA b7d462b0f3be17c9
+> Auto-generated from screens/home/ui.yaml @ SHA f20213644e6249e4
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 > Composition split across section files (Stitch composes them by name).
@@ -36,15 +36,15 @@ craft_rules_version: v1.5.0
 - padding: default
 - alignment: start
 - responsive: the primary HERO card spans FULL WIDTH; the secondary KPI/stat cards form a COMPACT 2-COLUMN GRID (2×2 for four cards) that is INTENDED and RETAINED at phone width — this dense KPI grid IS the professional dashboard layout, so do NOT collapse the stat cards to a single column. Only genuine list/activity regions remain single-column.
-- breakpoints (RULE-MOCKUP-RESPONSIVE-001): fluid full-width layout with no fixed-width root and no phone-width max-width cap (never a bare max-w-md or fixed pixel max-width root). Compact (window under 600 wide): a single column in order collections, work queue, meetings, portfolio (2-column tile grid), quick actions (4-column grid), recent (render only the components the composition lists). Medium (600 to 840 wide): header spans full width; below it TWO columns: left = collections, work queue, meetings; right = portfolio, quick actions, recent (ui.yaml tablet layout). Expanded (840 wide and up): the same two-column split inside a centred content container capped near 1200 wide (max-w-7xl) with wider gutters. Use Tailwind md:/lg: breakpoints. Any phone size is a proportion reference only, never the canvas.
 - grid-fit: a stat card whose value is a LONG amount (large currency figure like a full monetary total) MUST span the FULL grid width (both columns) so the figure never truncates, wraps awkwardly, or overflows its cell; compact KPIs (counts, short percentages, small integers) sit two-per-row. Keep every numeric value and its trailing badge fully inside its card — nothing may spill past the card edge.
 
 ## State-specific behavior
 - Error state: render ONLY the components in the composition below. It declares NO illustration — do not add one. It declares NO Retry action — do not add a Retry button or any action the composition does not list.
 
-## Composition (top → bottom) — split into 2 sections
+## Composition (top → bottom) — split into 3 sections
 1. **section-1** — see screens/home/prompts/offline.section-1.md
 2. **section-2** — see screens/home/prompts/offline.section-2.md
+3. **section-3** — see screens/home/prompts/offline.section-3.md
 
 ## Content source manifest
 - (none)
@@ -56,4 +56,4 @@ craft_rules_version: v1.5.0
 - ALL token references are by name from the uploaded design system — no hex literals, no inline size values.
 
 ## Self-Validation Checklist
-- [ ] **Responsive, phone-first (RULE-MOCKUP-RESPONSIVE-001):** design the compact phone layout first, then widen it — Tailwind md: (medium) turns it into two columns or list-detail as the screen spec's tablet layout describes, lg: (expanded) caps content width and adds columns. No fixed-width root and no phone-width max-w cap; a single stacked column at every width is a fail.
+- [ ] **Responsive, phone-first (RULE-MOCKUP-RESPONSIVE-001):** compact is single-column; Tailwind md: gives a two-column / list-detail medium layout and lg: a capped multi-column expanded layout. No fixed-width root, no phone-width max-w cap.
