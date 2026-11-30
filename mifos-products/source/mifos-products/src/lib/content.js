@@ -20,6 +20,13 @@ export function loadSite() {
   return yaml.load(fs.readFileSync(p, "utf8")) || {};
 }
 
+/** A per-product content file (content/<name>.yaml) — used by the bespoke product sites. */
+export function loadContent(name) {
+  const p = path.join(CONTENT, `${name}.yaml`);
+  if (!fs.existsSync(p)) throw new Error(`[mifos-products] content/${name}.yaml not found`);
+  return yaml.load(fs.readFileSync(p, "utf8")) || {};
+}
+
 /** Legal pages an app ships: content/legal/<appId>/<page>.md → { page: markdown }. Empty when none. */
 export const LEGAL_PAGES = { privacy: "Privacy Policy", terms: "Terms & Conditions" };
 export function loadLegal(appId) {
