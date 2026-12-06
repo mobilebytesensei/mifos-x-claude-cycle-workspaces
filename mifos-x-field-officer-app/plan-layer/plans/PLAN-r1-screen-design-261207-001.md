@@ -116,7 +116,25 @@ specification and the review round each feature now gets. The December total mov
     layers. Simple overlays (arrows, pins, checks, shutter) can be built directly as Lottie shapes; character
     motion uses the exported vectors.
   - **Build effort:** about 6h for the 5 animations, under MIFOSAC-831.
-- **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-811 · **Week:** fo-1.0-w1 · **Estimate:** 2h
+- **Privacy page (added 7 Dec, in D1 scope):** the shipped onboarding ends with a privacy-consent page, and the
+  new flow keeps it. It stays in D1 because it is the same first-run flow and the same module, and it is the page
+  that marks onboarding done. Splitting it out would ship a gap in consent.
+  - **Flow:** intro pages → Before you start (device permissions) → **Your privacy** → sign-in.
+  - **Content (unchanged from the shipped behaviour, redesigned in the new style):**
+    - Two switches, both **off** by default: *Share usage analytics* and *Send crash reports*, each with a
+      one-line description.
+    - The note "Nothing about your clients, loans or savings is ever sent."
+    - The agreement line with in-app links: "By using our service you accept our Terms & Conditions and Privacy
+      Policy."
+    - "You can change this later in Settings."
+    - The link "Connect to your Mifos instance".
+  - **Actions:** two equally visible buttons, **Allow and get started** (filled) and **Continue without sharing**
+    (outlined; it reads *Continue with my choices* when a switch is on). Both save the choices exactly as shown,
+    mark onboarding done, and open sign-in.
+  - **States:** saving (buttons disabled) · save failed (inline error, buttons re-enabled, nothing treated as
+    consent).
+  - **Platforms:** the same page on mobile, desktop and web, in the D1 visual system.
+- **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-811 · **Week:** fo-1.0-w1 · **Estimate:** 2h (+1h privacy page)
 
 - **Approved 7 Dec 2026.** 13 screens in the Stitch project [*Mifos Field Operations App*](https://stitch.google.com/projects/7827654798820675169):
 
