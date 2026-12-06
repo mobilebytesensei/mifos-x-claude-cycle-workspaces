@@ -14,6 +14,7 @@
 
 | ID | Status | Scope | Tasks | Created | Path |
 |:---|:------:|-------|:-----:|---------|------|
+| permission-releases-261206-001 | Planned | full (all 396 field-app permissions, Release 1 = field officer) | 29 stories / 5 epics (MIFOSAC-824…856), 57 existing tickets mapped, versions Field Operations 1.0 (31 Dec 2026, field officer in Mifos X) to 1.4 (Apr 2027) | 2026-12-06 | plans/PLAN-permission-releases-261206-001.md (+ permission-release-map.tsv, existing-ticket-release-map.tsv) |
 | design-features-data-table-260305-001 | Ready | data-table | 12 | 2026-03-05 | plans/PLAN-design-features-data-table-260305-001.md |
 
 ---
