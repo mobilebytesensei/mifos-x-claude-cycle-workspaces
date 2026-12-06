@@ -1,0 +1,128 @@
+# documents — data flow. Generated via /idea-data-flow (cascade of /idea-feature-enrich) 2026-11-28.
+# Inputs: ui.yaml + api.yaml + flow.yaml.
+
+schema_version: "3.1"
+sibling: data-flow
+feature: documents
+feature_id: documents
+
+scope_resolution:
+  source: "DocumentListRoute(entityType, entityId) nav args"
+  shape: "DocumentScope(entityType: String, entityId: Int)"
+  rule: "entityType picks the DocumentProfile (loans → LoanDocumentProfile; clients, savings, groups and anything else → DefaultDocumentProfile)"
+
+permissions:
+  enforced_by: server   # documents-only exception to NFR-PERM-01 (operator decision 2026-11-28)
+  offered_when: "online (NetworkMonitor.isOnline)"
+  effect: >-
+    Every write is offered online; Fineract enforces CREATE/UPDATE/DELETE_DOCUMENT. A refusal maps to
+    DocumentNotice(kind, subject, detail = Fineract defaultUserMessage, httpStatus) — the snackbar shows
+    the message, else "You don't have permission for this (HTTP 403)", else "HTTP n".
+
+presentation:
+  rule: >
+    Every Document passes through DocumentProfile(entityType).present(document) → DocumentItem(title,
+    number, fileType, category, fileNameShown, size). Pure functions; nothing is stored.
+  local_state:
+    - { key: query, scope: screen, from: toolbar.search }
+    - { key: category_filter, scope: screen, from: category_chips }
+    - { key: sort_order, scope: device, from: toolbar.sort, default: number, store: core/datastore }
+    - { key: view_mode, scope: device, from: toolbar.view_toggle, default: grid, store: core/datastore }
+    - { key: refresh_on_return, scope: screen, from: "upload_fab / upload_tile / more.replace_file", note: "set when the upload form is opened; the list re-reads once on resume" }
+
+entries:
+  - id: list
+    screen_id: documents
+    trigger: on_mount
+    endpoints: [list_documents]
+    source: "DocumentRepository.documentsStream(entityType, entityId)"
+    shape: "ScreenState<List<DocumentItem>>"
+    cardinality: many
+    is_empty: "documents.isEmpty()"
+    fetch_policy: NETWORK_WITH_CACHE
+    target_state: content
+    empty_state: empty
+    loading_state: loading
+    error_state: error
+    offline_state: offline
+    dtos: [{ name: Document, role: response, api_id: list_documents }]
+    tables: [{ name: documents_cache, mutation: read }]
+    on_error: { nav_target: null, error_code: network_error, scope: screen }
+
+  - id: retry
+    screen_id: documents
+    trigger: on_interact
+    event: RETRY
+    component: screen_error_retry
+    endpoints: [list_documents]
+    source: "DocumentRepository.documentsStream(entityType, entityId) — re-subscribe"
+    target_state: content
+    loading_state: loading
+    error_state: error
+
+  - id: view
+    screen_id: documents
+    trigger: on_interact
+    event: VIEW
+    component: document_card.view
+    endpoints: [download_attachment]
+    source: "DocumentRepository.attachment(entityType, entityId, documentId)"
+    shape: "ByteArray"
+    navigates_to: documentPreview
+    note: "bytes kept for the session; a file saved by Download is reused offline"
+
+  - id: download
+    screen_id: documents
+    trigger: on_interact
+    event: DOWNLOAD
+    component: document_card.download
+    endpoints: [download_attachment]
+    source: "DocumentRepository.attachment → saveDocumentFile (FileKit save; browser download on web)"
+    tables: [{ name: device_files, mutation: write, persistence_contract: { is_durable: true, storage_backend: file_system } }]
+    success_when: "the file exists on the device, or the browser download started"
+    on_error: { error_code: download_failed, scope: snackbar }
+
+  - id: edit_details
+    screen_id: documents
+    trigger: on_interact
+    event: SAVE_EDIT
+    component: document_card.more.edit_details
+    endpoints: [download_attachment, update_document]
+    payload: "current bytes + new name and description (Fineract's PUT replaces the file too)"
+    dtos: [{ name: DocumentUpload, role: request, api_id: update_document }]
+    tables: [{ name: documents_cache, mutation: upsert, persistence_contract: { is_durable: true, storage_backend: remote_api } }]
+    side_effects: [invalidate_cache]
+    on_error: { error_code: update_refused, scope: snackbar, detail: "server reason" }
+
+  - id: open_upload
+    screen_id: documents
+    trigger: on_interact
+    event: OPEN_UPLOAD
+    component: "upload_fab | upload_tile | document_card.more.replace_file"
+    navigates_to: documentUpload
+    payload: "DocumentUploadRoute(entityType, entityId, documentId = CREATE_NEW | the document's id)"
+    note: "the form sends POST (new) or PUT (replace) itself; this screen only re-reads on return"
+
+  - id: refresh_after_upload
+    screen_id: documents
+    trigger: on_resume
+    event: RESUMED
+    condition: "refresh_on_return"
+    endpoints: [list_documents]
+    source: "stream.refresh(forceFresh = true)"
+
+  - id: delete
+    screen_id: documents
+    trigger: on_interact
+    event: DELETE_CONFIRMED
+    component: document_card.more.delete
+    endpoints: [delete_document]
+    tables: [{ name: documents_cache, mutation: delete, persistence_contract: { is_durable: true, storage_backend: remote_api } }]
+    side_effects: [invalidate_cache]
+    on_error: { error_code: delete_refused, scope: snackbar, detail: "server reason" }
+
+last_generate:
+  command: "/idea-data-flow documents"
+  timestamp: "2026-11-28T19:20:00Z"
+  framework_version: "documents/2026-11-28b"
+  content_hash: "ee4b2e3c40dd40551260fc91ed019b08f5c9bdbf2a09234d72dfd788e0725532"

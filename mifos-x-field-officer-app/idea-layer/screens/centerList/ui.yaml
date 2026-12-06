@@ -1,0 +1,465 @@
+# centerList — UI contract. AUTHORED via /idea-plan-add 2026-11-30, ENRICHED via /idea-feature-enrich
+# 2026-11-30 from the shared list UI brief (audit of the real GET /centers?paged=true response,
+# Fineract 1.17.0-SNAPSHOT). One card language with clientList and groupList.
+#
+# Source: feature/center — CenterListScreen / CenterListViewModel (kpt.feature.center.list).
+# Kept from source: tab root with no own TopAppBar, search + filter toggle, create-center FAB, the sync
+# tick, and every CenterListTestTags constant (center:list, :create, :search, :filter-toggle, :filters,
+# :row). New tags are added under the same `center:list:` prefix; none renamed.
+# Removed 2026-11-30 (operator): the long-press selection + Download — choosing centers to keep on the
+# device is Settings → Offline sync's job (offlineSync feature), not a second entry point here.
+
+schema_version: "3.1"
+screen_id: centerList
+name: Centers
+status: enriched
+status_history:
+  - { status: draft, at: '2026-11-30T15:00:00Z', by: /idea-plan-add }
+  - { from: draft, to: enriched, at: '2026-11-30T16:00:00Z', by: /idea-feature-enrich }
+  - { from: enriched, to: enriched, at: '2026-11-30T17:30:00Z', by: /idea-feature-enrich, reason: "operator: list selection + Download removed; Settings → Offline sync owns offline downloads" }
+archetype: index_list
+
+shell:                         # bottom-nav TAB ROOT inside the dashboard shell
+  bottom_navigation_visible: true
+  top_app_bar_visible: false   # the dashboard shell draws one bar above every tab root
+  fab_visible: true            # Create center — only when onCreateCenter is wired
+  drawer_accessible: false
+
+business_logic:
+  kind: crud
+  processing_kind: on_demand
+  library_refs: []
+  external_library_refs: [ktorfit, store5, room]
+  required_modules: [core/data, core/model, core/network, core/store, core/ui, core/designsystem, feature/center]
+  description: >-
+    Lists the officer's centers from one cached page of GET /centers (100 rows) and lets the officer
+    find a center by name, account number or external ID, narrow by status and office, sort by name,
+    account number or activation date, and open it. Status label, officer name order and the date line
+    are derived by pure functions from fields the list response already carries. A tick marks centers
+    already saved on the device through Settings → Offline sync.
+
+feature_profile:
+  combo_id: read_detail          # single key (Unit) → centersStream → stateIn(WhileSubscribed(5000)); filters are VM-local
+  facets: [content, offline]
+  archetype: screen-content      # ScreenContent (RefreshableScreenContent) over the whole list — no PageKey, not paging-list
+  store_archetype: NETWORK_WITH_CACHE   # CenterRepositoryImpl.centersStream fetchPolicy (Room served first)
+  recipe_ref: FEATURE_LAYER_BUILD_GUIDE
+  heal: auto
+  profile_hash: scaffold-default
+
+# ──────────────── STATES ────────────────
+states: [loading, content, empty, filtered_empty, error, offline, searching, filters_applied, sort_filter_sheet]
+initial_state: loading
+# Search / filter / sort redesign (Stitch, approved 2026-11-30) — the same pattern as clientList: only
+# the pill search bar is pinned; status chips, office chips and the summary line scroll with the cards;
+# sort and office live in a bottom sheet.
+
+state_detail:
+  - id: loading
+    components: [toolbar, status_chips, center_skeletons, create_fab]
+    note: "skeleton cards in the grid's column count; status chips show without counts"
+    demo_data: &base
+      centerCount: 0
+  - id: content
+    components: [toolbar, status_chips, result_count, center_grid, create_fab]
+    note: "nothing applied: empty search pill, no badge, \"3 centers · Sort: Default order\""
+    demo_data: &content
+      centerCount: 6
+  - id: empty
+    components: [empty_state, create_fab]
+    note: "the officer services no centers — Create center stays available"
+    demo_data: *base
+  - id: filtered_empty
+    components: [toolbar, status_chips, result_count, filtered_empty_state, create_fab]
+    note: "rows are loaded but search / status / office match none"
+    demo_data:
+      centerCount: 6
+      query: "zzq"
+  - id: searching
+    components: [toolbar, status_chips, result_count, center_grid]
+    note: "search pill focused with \"santa\" and a clear button; keyboard open; matched letters bold primary; \"1 of 3 centers\""
+    demo_data: *content
+  - id: filters_applied
+    components: [toolbar, status_chips, office_chips, result_count, center_grid, create_fab]
+    note: "office CENTRAL + name sort: badge on the filter button, \"Office: CENTRAL\" chip, \"2 of 3 centers · Sort: Name\""
+    demo_data: *content
+  - id: sort_filter_sheet
+    components: [filter_panel]
+    note: "modal bottom sheet over the dimmed list, covering the bottom navigation"
+  - id: error
+    components: [screen_error_retry]
+    note: "the read failed and nothing is cached"
+    demo_data: *base
+  - id: offline
+    components: [offline_banner, toolbar, status_chips, result_count, center_grid]
+    note: "cached rows render under the banner; pull-to-refresh and Create are unavailable"
+    demo_data: *content
+
+visual_assets: []   # a roster of records — the leading tile is a design-system icon, the empty state is copy + icon
+
+# ──────────────── COMPONENTS ────────────────
+components:
+  - id: offline_banner
+    type: banner
+    testTag: "center:list:offline"
+    states: [offline]
+    title: "{strings.screens.centerList.offline_body}"
+    description: "Full-width tertiary-container strip at the top of the tab with a cloud-off icon: You're offline — showing saved centers."
+
+  - id: toolbar
+    type: toolbar
+    testTag: "center:list:toolbar"
+    description: >
+      The ONLY pinned element: one fully rounded pill (filled surface-container-high, no outline) —
+      search icon, placeholder "Search name, account or ID", a clear button while text is present, and
+      INSIDE the pill at the end the sort-and-filter icon button with a small primary badge counting the
+      active filters (a non-default sort + each selected office). Search matches name, account number
+      and external ID as the officer types; nothing reaches the server.
+    items:
+      - id: search
+        type: text_field
+        label: "{strings.screens.centerList.search_hint}"
+        accessibility_label: "{strings.screens.centerList.search_hint}"
+        validation: none   # free-text filter over loaded rows; no submit
+        testTag: "center:list:search"
+      - id: filter_toggle
+        type: icon_button
+        icon: filter_list
+        label: "{strings.screens.centerList.filter}"
+        accessibility_label: "{strings.screens.centerList.filter}"
+        testTag: "center:list:filter-toggle"
+        badge: "count of active filters — a non-default sort counts 1, each selected office counts 1"
+        on_click:
+          action: toggle_filters
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            writes_to: "CenterListState.filtersVisible"
+            description: "Opens the sort-and-filter bottom sheet (sort radio list + office checkboxes); the status chip row stays on the list."
+            action_contract_hash: "ce3d0a1b69f0bad4c290dfc5541e2f26f26beb9eb34f1dd292506af1749d846a"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: office_chips
+    type: chip_row
+    testTag: "center:list:active-offices"
+    states: [filters_applied]
+    visible_when: "at least one office is selected"
+    scrolls_with_list: true
+    description: "One removable input chip per selected office, \"Office: CENTRAL ✕\", under the status chips; tapping it removes that office."
+    on_click:
+      action: toggle_office
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        writes_to: "CenterListState.selectedOffices"
+        description: "Removes the tapped office from the office filter; the grid and counts update at once."
+        action_contract_hash: "centerlist-office-chip-remove"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: filter_panel
+    type: bottom_sheet
+    testTag: "center:list:filters"
+    states: [sort_filter_sheet]
+    visible_when: "filtersVisible"
+    description: >
+      Modal bottom sheet "Sort and filter" over the dimmed list, covering the bottom navigation: a
+      "Sort by" radio list (Default order, Name (A to Z), Account number, Activation date (newest
+      first)), a divider, an "Office" checkbox list of the offices in the loaded rows (only when they
+      span more than one office), and a sticky footer with a "Reset" text button and a full-width
+      "Show 2 centers" button that closes the sheet. Choices apply as they are tapped.
+    items:
+      - id: sort_chip
+        type: radio_group
+        testTag: "center:list:sort-chip"
+        options: [default, name, account_number, activation_date]
+        labels:
+          default: "Default order"
+          name: "{strings.screens.centerList.sort_name}"
+          account_number: "{strings.screens.centerList.sort_account}"
+          activation_date: "{strings.screens.centerList.sort_activation}"
+        accessibility_label: "{strings.screens.centerList.sort_by}"
+        on_click:
+          action: choose_sort
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            writes_to: "CenterListState.sort"
+            description: "Orders the visible centers by name, account number or activation date (newest first, pending centers without a date last); Default order restores the server's order."
+            action_contract_hash: "d512752e657239d9411c5cb078e93c2b60ae5db671cb70aad4a37134eaa53597"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+      - id: office_chip
+        type: checkbox_group
+        testTag: "center:list:office-chip"
+        options_from: "distinct officeName of the loaded rows, sorted"
+        accessibility_label: "{strings.screens.centerList.office}"
+        on_click:
+          action: toggle_office
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            writes_to: "CenterListState.selectedOffices"
+            description: "Toggles one office in the office filter; the options are the offices present in the loaded rows, never a second request. None selected means every office."
+            action_contract_hash: "35ca85e7501088476bcf2346e05522620c4415c170399c51ad6a385fc3be083d"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+      - id: sheet_reset
+        type: button
+        variant: text
+        label: "Reset"
+        accessibility_label: "Reset sort and office filter"
+        testTag: "portfolio:sheet-reset"
+        on_click:
+          action: sheet_reset
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            writes_to: "CenterListState.sort, selectedOffices"
+            description: "Returns the sort to Default order and clears the office filter; search and status are left as they are. Nothing is re-requested from the server."
+            action_contract_hash: "centerlist-sheet-reset"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+      - id: sheet_show
+        type: button
+        variant: filled
+        label: "Show {n} centers"
+        accessibility_label: "Show {n} centers"
+        testTag: "portfolio:sheet-show"
+        on_click:
+          action: toggle_filters
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            writes_to: "CenterListState.filtersVisible"
+            description: "Closes the sheet; the grid already shows the chosen sort and offices."
+            action_contract_hash: "centerlist-sheet-show"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: status_chips
+    type: chip_row
+    testTag: "center:list:status-chips"
+    states: [loading, content, filtered_empty, offline, searching, filters_applied]
+    scroll: horizontal
+    scrolls_with_list: true   # first item of the grid, not pinned
+    options: [all, active, pending, closed]
+    labels:
+      all: "{strings.screens.centerList.status_all}"
+      active: "{strings.screens.centerList.status_active}"
+      pending: "{strings.screens.centerList.status_pending}"
+      closed: "{strings.screens.centerList.status_closed}"
+    item_testTag: "center:list:status-chip:{option}"
+    accessibility_label: "{strings.screens.centerList.status_filter}"
+    description: >
+      The first row of the scrolling list, under the pinned search pill: compact chips All 6 · Active 4
+      · Pending 1 · Closed 1 that fit one line on a phone, single-select. Status never rests on colour —
+      every chip carries its word. Counts are computed from the loaded rows after search and office
+      filters; during loading the chips show without counts.
+    on_click:
+      action: filter_status
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        writes_to: "CenterListState.statusFilter"
+        description: "Filters the list to the tapped status (Active, Pending or Closed); All clears it. Every chip's count reflects the current search and office filter, so a chip never promises rows that are not there."
+        action_contract_hash: "5336f948bd5d349c0a03df93ccc300aaa4458d2eb1dce396c719cb3734d88eee"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: result_count
+    type: text
+    testTag: "center:list:result-count"
+    states: [content, filtered_empty, offline, searching, filters_applied]
+    scrolls_with_list: true
+    text: "{strings.screens.centerList.result_count}"          # "6 centers"
+    text_filtered: "{strings.screens.centerList.result_count_filtered}"   # "1 of 6 centers"
+    description: "Summary line above the grid: the onSurfaceVariant count on the left ('6 centers', or '1 of 6 centers' when search, status or office narrows the list, plural-aware) and a 'Sort: Name ▾' text button on the right ('Sort: Default order' when none) that opens the sort-and-filter sheet."
+    sort_button:
+      testTag: "portfolio:sort-button"
+      on_click:
+        action: toggle_filters
+        action_contract:
+          effect: transform_state
+          library_refs: []
+          writes_to: "CenterListState.filtersVisible"
+          description: "Opens the sort-and-filter bottom sheet, the same sheet as the filter button."
+          action_contract_hash: "centerlist-sort-button"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: center_skeletons
+    type: shimmer
+    testTag: "center:list:skeleton"
+    states: [loading]
+    description: "Six skeleton cards in the same grid and card anatomy: icon tile, two text bars, a chip-shaped bar, a meta row."
+
+  - id: center_grid
+    type: grid
+    testTag: "center:list:grid"
+    states: [content, offline]
+    columns: { compact: 1, medium: 2, expanded: 3 }
+    pull_to_refresh:
+      testTag: "center:list:refresh"
+      on_pull:
+        action: refresh
+        action_contract:
+          effect: call_api
+          library_refs: [ktorfit, store5]
+          writes_to: "centersStream.refresh() → Store5 fresh read of GET /centers"
+          description: "Pull-to-refresh forces a fresh read of the center list from the server (stream refresh) while the cached cards stay on screen; the indicator ends when the read settles."
+          action_contract_hash: "e819416a3536b395d9de9382f5e2ba83e9383252681c2f48eb57203049ed920e"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T16:00:00Z"
+    description: >
+      Center cards in a pull-to-refresh grid: one per row on a phone, two on a tablet, three on wide
+      screens, with bottom padding so the Create FAB never covers the last card. Each card is an
+      outlined surface card with the medium corner shape; the whole card is the tap target, no trailing
+      chevron. Card, top to bottom: row 1, a rounded icon tile on primary-container with a location pin
+      icon, the center name in title weight, and at the end a small status pill with an icon and a
+      word: "Active" (green-tinted secondary container, check icon), "Pending" (amber tertiary
+      container, clock icon), "Closed" (neutral grey). Row 2, muted small tabular numerals: "#000000001
+      · CEN-001" (external ID only when present) with a small synced check at the end when the center
+      is saved for offline. Row 3, a meta row of small icons with labels: person icon "Irving Zepeda",
+      calendar icon "Active since 5 Feb 2024" (or "Submitted 10 Mar 2025" for a pending center).
+      Colour is never the only status signal.
+    item:
+      id: center_card
+      type: card
+      testTag: "center:list:row"
+      fields:
+        - { key: name, from: "center.name", fallback: "{strings.screens.centerList.unnamed}" }
+        - { key: status, from: "center.status.code", note: "groupingStatusType.active → Active (secondaryContainer / onSecondaryContainer); .pending → Pending (tertiaryContainer / onTertiaryContainer); .closed → Closed (surfaceVariant / onSurfaceVariant); unknown → status.value on the neutral tone", testTag: "center:list:row-status" }
+        - { key: accountNo, from: "center.accountNo", format: "#{accountNo}" }
+        - { key: externalId, from: "center.externalId", note: "after ' · ' only when present" }
+        - { key: officer, from: "center.staffName", format: "flip 'Last, First' → 'First Last'; absent → {strings.screens.centerList.unassigned}", testTag: "center:list:row-officer" }
+        - { key: date, from: "center.activationDate | center.timeline.submittedOnDate", format: "activationDate present → 'Active since d MMM yyyy'; else submittedOnDate → 'Submitted d MMM yyyy'; neither → line omitted", testTag: "center:list:row-date" }
+        - { key: office, from: "center.officeName", note: "shown only when distinct offices in loaded rows > 1" }
+        - { key: sync, from: "center.sync", note: "check icon, contentDescription Synced", testTag: "center:list:row-sync" }
+      on_click:
+        action: open_center
+        action_contract:
+          effect: navigate
+          library_refs: []
+          writes_to: "CenterListEvent.OpenCenter(centerId) → outerNav.navigateToCenterDetail(centerId)"
+          description: "Opens the center's detail screen (CenterDetailRoute with the center id) on the outer navigation stack; works offline on cached rows."
+          action_contract_hash: "df944d20dc3ed954bf04962d43e1df67c9f66f88ce13eb4928f1d87b836ff6c3"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T17:30:00Z"
+
+  - id: create_fab
+    type: fab
+    testTag: "center:list:create"
+    states: [loading, content, empty, filtered_empty]
+    visible_when: "onCreateCenter wired (never a FAB that goes nowhere) and the device is online"
+    icon: add
+    label: "{strings.screens.centerList.create}"
+    accessibility_label: "{strings.screens.centerList.create}"
+    description: "Extended floating action button at the bottom end: add icon + 'Create New Center', the same FAB style as the client and group lists."
+    on_click:
+      action: create_center
+      action_contract:
+        effect: navigate
+        library_refs: []
+        writes_to: "CenterListEvent.CreateCenter → outerNav.navigateToCreateCenter()"
+        description: "Opens the Create center form (CreateCenterRoute) on the outer stack; on success the form pops back and the list re-reads with the new center in it."
+        action_contract_hash: "555f7b8ebcf710412241953c01da7467888b7378619c8fb83101c6f115557a7a"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: empty_state
+    type: empty_state
+    testTag: "center:list:empty"
+    states: [empty]
+    icon: location_city
+    title: "{strings.screens.centerList.empty_title}"
+    subtitle: "{strings.screens.centerList.empty_body}"
+    description: "Centred icon, 'No centers yet' and 'Centers assigned to you appear here. Create one with the + button.' The FAB stays."
+
+  - id: filtered_empty_state
+    type: empty_state
+    testTag: "center:list:filtered-empty"
+    states: [filtered_empty]
+    icon: search_off
+    title: "{strings.screens.centerList.filtered_empty_title}"
+    subtitle: "{strings.screens.centerList.filtered_empty_body}"
+    label: "{strings.screens.centerList.filter_clear}"
+    accessibility_label: "{strings.screens.centerList.filter_clear}"
+    description: "Centred search-off icon, 'No centers match', 'Try another name or clear the filters.' and a tonal Clear filters button."
+    on_click:
+      action: clear_filters
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        writes_to: "CenterListState.query, statusFilter, selectedOffices"
+        description: "Clears search, status and office filters from the no-match state so the whole loaded roster shows again; nothing is re-requested from the server."
+        action_contract_hash: "289a927b6d18c3fb5e887fc33076a8bce6c8e9225d61cb8b58007060a3e52383"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: screen_error_retry
+    type: error_state
+    testTag: "center:list:error"
+    states: [error]
+    title: "{strings.screens.centerList.error_title}"
+    label: "{strings.screens.centerList.retry}"
+    accessibility_label: "{strings.screens.centerList.retry}"
+    on_click:
+      action: retry
+      action_contract:
+        effect: call_api
+        library_refs: [ktorfit, store5]
+        writes_to: "centersStream.retry()"
+        description: "Re-runs the center list read after it failed (stream retry) and returns to content, empty or offline; shown only when no cached roster exists to render."
+        action_contract_hash: "d8c17ea959d54a880990bd4ce9d483e881a8853266b6b63b1576d9c53b687840"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+# ──────────────── STRINGS (feature/center composeResources/values/strings.xml) ────────────────
+# Existing keys reused: feature_center_search_hint, feature_center_filter, feature_center_filter_clear,
+# feature_center_sort_name, feature_center_sort_account, feature_center_unnamed, feature_center_synced,
+# feature_center_create_new_center, feature_center_unassigned, feature_center_status_active,
+# feature_center_office (filter row label).
+strings:
+  new:
+    feature_center_sort_activation: "Activation date"
+    feature_center_sort_by: "Sort by"
+    feature_center_status_filter: "Filter by status"
+    feature_center_status_all: "All (%1$d)"
+    feature_center_status_active_count: "Active (%1$d)"
+    feature_center_status_pending_count: "Pending (%1$d)"
+    feature_center_status_closed_count: "Closed (%1$d)"
+    feature_center_status_pending: "Pending"
+    feature_center_status_closed: "Closed"
+    feature_center_result_count: "%1$d centers"           # plurals: one "%1$d center"
+    feature_center_result_count_filtered: "%1$d of %2$d centers"
+    feature_center_active_since: "Active since %1$s"
+    feature_center_submitted_on: "Submitted %1$s"
+    feature_center_empty_title: "No centers yet"
+    feature_center_empty_body: "Centers assigned to you appear here. Create one with the + button."
+    feature_center_filtered_empty_title: "No centers match"
+    feature_center_filtered_empty_body: "Try another name or clear the filters."
+    feature_center_error_title: "Couldn't load centers"
+    feature_center_retry: "Retry"
+    feature_center_offline_body: "You're offline — showing saved centers."
+
+# ──────────────── LAYOUT ────────────────
+layout:
+  order: [offline_banner, toolbar, status_chips, office_chips, result_count, center_grid, create_fab]
+  pinned: [offline_banner, toolbar]   # everything below scrolls with the grid (header item)
+  overlays: [filter_panel]
+  padding: "16dp horizontal gutter; 8dp gap between cards"
+  breakpoints:
+    compact: "< 600dp — one card per row; the search pill fills the row with the filter button inside it"
+    medium: "600–840dp — two cards per row"
+    expanded: "≥ 840dp — three cards per row; content capped near 1200dp and centred"
+
+# ──────────────── ACCESSIBILITY ────────────────
+a11y:
+  - "status is text on every card and chip — the tone is a second signal, never the only one"
+  - "a card reads as: name, status, account number, external ID, officer, date (merged semantics)"
+  - "the filter button (\"Sort and filter, n active\") and FAB carry labels"
+  - "the sheet's sort options are a radio group and the offices a checkbox group"
+  - "the sync tick announces 'Synced'"
+  - "minimum 48dp touch targets on chips and icon buttons"

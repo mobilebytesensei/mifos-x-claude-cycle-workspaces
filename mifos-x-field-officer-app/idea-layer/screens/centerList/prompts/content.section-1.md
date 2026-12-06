@@ -1,0 +1,8 @@
+# centerList — content state — section 1/3
+
+> Composition fragment. Compose into the parent (content.md). DESIGN.md is the contract.
+
+## Composition (top → bottom, continued)
+1. **toolbar** (#toolbar) — description: "One row: the outlined search field (leading search icon, clear icon while text is present) filling the width, and the filter toggle icon button beside it. Search matches name, account number and external ID as the officer types; nothing reaches the server.", items: [search_hint, filter (filter_list)] (render EXACTLY these, in this order — do not rename, add, or drop any)
+2. **panel** (#filter_panel) — description: "Two labelled chip rows and a text button. "Sort by": Name · Account no. · Activation date (single-select FilterChips; tapping the selected one clears it). "Office": one FilterChip per office present in the loaded rows (multi-select). Then a "Clear filters" text button.", items: [filter_clear] (render EXACTLY these, in this order — do not rename, add, or drop any), visible_when: conditional (filtersVisible) — hide unless this state's demo data shows it
+3. **chip_row** (#status_chips) — description: "Always visible under the search row: All (6) · Active (4) · Pending (1) · Closed (1), a horizontally scrolling row of single-select FilterChips. Each non-All chip carries a small dot in its status tone AND its text, so status never rests on colour. Counts are computed from the loaded rows after search and office filters; during loading the chips show without counts.", items: [all, active, pending, closed] (render EXACTLY these, in this order — do not rename, add, or drop any), on_click: { action: filter_status }

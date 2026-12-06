@@ -1,0 +1,7 @@
+# centerList — content state — section 2/3
+
+> Composition fragment. Compose into the parent (content.md). DESIGN.md is the contract.
+
+## Composition (top → bottom, continued)
+4. **text** (#result_count) — description: "Small onSurfaceVariant label above the grid: '6 centers', or '1 of 6 centers' when search, status or office narrows the list (plural-aware).", text: "result_count"
+5. **grid** (#center_grid) — 2 items: "Centro Las Flores", "Centro San Miguel" …and 4 more similar cards. Each item: Center cards in a pull-to-refresh grid: one per row on a phone, two on a tablet, three on wide screens, with bottom padding so the Create FAB never covers the last card. Each card is an outlined surface card with the medium corner shape; the whole card is the tap target, no trailing chevron. Card, top to bottom: row 1, a rounded icon tile on primary-container with a location pin icon, the center name in title weight, and at the end a small status pill with an icon and a word: "Active" (green-tinted secondary container, check icon), "Pending" (amber tertiary container, clock icon), "Closed" (neutral grey). Row 2, muted small tabular numerals: "#000000001 · CEN-001" (external ID only when present) with a small synced check at the end when the center is saved for offline. Row 3, a meta row of small icons with labels: person icon "Irving Zepeda", calendar icon "Active since 5 Feb 2024" (or "Submitted 10 Mar 2025" for a pending center). Colour is never the only status signal. — on_click: { action: open_center }

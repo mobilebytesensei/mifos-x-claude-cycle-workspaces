@@ -1,0 +1,114 @@
+# clientList — data flow. Authored with /idea-feature-enrich clientList 2026-11-30.
+# Inputs: ui.yaml + api.yaml + flow.yaml + the audited GET /clients response.
+
+schema_version: "3.1"
+sibling: data-flow
+feature: clientList
+feature_id: clientList
+
+scope_resolution:
+  source: "ClientListRoute (no args)"
+  shape: "Unit — one roster per signed-in user"
+  rule: "the server scopes the roster to what the user may read; the screen never passes an office or staff filter"
+
+presentation:
+  rule: >
+    Every Client passes through a pure ClientCardItem mapper; nothing is stored. The view
+    (ClientListView) is a pure function of the loaded rows + ClientListState, so counts, the result line
+    and the filtered rows can never drift from each other.
+  local_state:
+    - { key: query,            scope: screen, from: toolbar.search,          default: "" }
+    - { key: status_filter,    scope: screen, from: status_chips,            default: all, note: "matched by status.code" }
+    - { key: selected_offices, scope: screen, from: filter_panel.office_chips, default: [] }
+    - { key: sort,             scope: screen, from: filter_panel.sort_chips, default: null, note: "null = server order; tapping the active sort clears it" }
+    - { key: filters_visible,  scope: screen, from: toolbar.filter_toggle,   default: false }
+  card_slots:   # response field → card slot (client_card)
+    - { slot: avatar,      from: [legalForm.code, firstname, lastname, displayName], rule: "legalFormType.entity → business icon; else first letter of firstname + first letter of lastname (fallback: first letters of the first two displayName words)", example: "María Guadalupe / Hernández López → MH" }
+    - { slot: name,        from: [displayName], example: "María Guadalupe Hernández López" }
+    - { slot: status_chip, from: [status.code, status.value], rule: "code → localized label + tone (active success, pending warning, closed neutral, rejected/withdrawn error); unknown code → status.value, neutral", example: "clientStatusType.pending → Pending (amber)" }
+    - { slot: account,     from: [accountNo], rule: "'#' + accountNo", example: "#000000004" }
+    - { slot: external_id, from: [externalId], rule: "appended ' · externalId' when present", example: "#000000004 · RATJ900101HDFMRS02" }
+    - { slot: officer,     from: [staffName], rule: "'Last, First' → 'First Last' (split on the first comma, trim); no comma → as received; absent → row hidden", example: "Zepeda, Irving → Irving Zepeda" }
+    - { slot: date,        from: [activationDate, timeline.submittedOnDate], rule: "activationDate present → 'Active since d MMM yyyy'; else 'Submitted d MMM yyyy'", example: "[2025,4,2] pending → Submitted 2 Apr 2025" }
+    - { slot: mobile,      from: [mobileNo], rule: "10 digits → 2-4-4 grouping; other lengths as received; absent → hidden", example: "5598765432 → 55 9876 5432" }
+    - { slot: type_tag,    from: [clientType.name, clientClassification.name], rule: "join the present names with ' · '; both empty ({}) → hidden", example: "Comerciante · Ciclo 2" }
+    - { slot: office,      from: [officeName], rule: "shown only when distinct officeName over the loaded rows > 1" }
+  derived:
+    - { key: status_counts, rule: "count rows passing query + selected_offices, grouped by status.code; All = their total" }
+    - { key: offices,       rule: "distinct non-null officeName over all loaded rows, sorted" }
+    - { key: total,         rule: "loaded rows" }
+    - { key: shown,         rule: "rows passing query + status_filter + selected_offices" }
+    - { key: result_count,  rule: "no filter active → '{total} clients'; else '{shown} of {total} clients'" }
+    - { key: sort_order,    rule: "name: displayName lowercase · account_number: accountNo · activation_date: activationDate desc, nulls last · external_id: externalId asc, nulls last" }
+
+entries:
+  - id: roster
+    screen_id: clientList
+    trigger: on_mount
+    endpoints: [list_clients]
+    source: "ClientRepository.clientsStream(viewModelScope) — store.asScreenStream(key = Unit, cacheKey = AppCacheKeys.Clients.LIST, fetchPolicy = NETWORK_WITH_CACHE)"
+    shape: "ScreenState<List<Client>> → combined with ClientListState → ClientListView"
+    cardinality: many
+    is_empty: "rows.isEmpty() (server returned no clients)"
+    is_filtered_empty: "rows.isNotEmpty() && shown == 0"
+    fetch_policy: NETWORK_WITH_CACHE
+    target_state: content
+    empty_state: empty
+    filtered_empty_state: filtered_empty
+    loading_state: loading
+    error_state: error
+    offline_state: offline
+    dtos: [{ name: "Page<Client>", role: response, api_id: list_clients }]
+    tables: [{ name: Client, mutation: read }]
+    on_error: { nav_target: null, error_code: network_error, scope: screen }
+
+  - id: refresh
+    screen_id: clientList
+    trigger: on_interact
+    event: REFRESH
+    component: client_grid.pull_to_refresh
+    endpoints: [list_clients]
+    source: "stream.refresh(forceFresh = true)"
+    tables: [{ name: Client, mutation: upsert, persistence_contract: { is_durable: true, storage_backend: database } }]
+    note: "a failure keeps the rows on screen"
+
+  - id: retry
+    screen_id: clientList
+    trigger: on_interact
+    event: RETRY
+    component: screen_error_retry
+    endpoints: [list_clients]
+    source: "filters active → FiltersCleared; else stream.retry()"
+    target_state: content
+    loading_state: loading
+    error_state: error
+
+  - id: filter
+    screen_id: clientList
+    trigger: on_interact
+    event: "QUERY_CHANGED | STATUS_SELECTED | OFFICE_TOGGLED | SORT_CHANGED | FILTERS_CLEARED"
+    component: "toolbar.search | status_chips | filter_panel"
+    endpoints: []
+    source: "ClientListState update → ClientListView recompute (no request)"
+
+  - id: open_client
+    screen_id: clientList
+    trigger: on_interact
+    event: CLIENT_CLICKED
+    component: client_card
+    navigates_to: clientDetail
+    payload: "ClientProfileRoute(clientId = client.id)"
+
+  - id: create_client
+    screen_id: clientList
+    trigger: on_interact
+    event: CREATE_CLIENT_CLICKED
+    component: create_fab
+    navigates_to: createNewClient
+    payload: "CreateNewClientRoute"
+    note: "the create command records the accepted client in the Client table, so the roster reader re-emits without a refresh"
+
+last_generate:
+  command: "/idea-data-flow clientList"
+  timestamp: "2026-11-30T00:00:00Z"
+  framework_version: "clientList/2026-11-30"

@@ -1,0 +1,56 @@
+feature: documents
+flow_id: documents                                    # T1 group: flows/documents.yaml
+journey_id: field-officer-reviews-loan-documents      # journeys/field-officer-reviews-loan-documents.yaml
+
+entry_points:
+  - type: from_feature
+    source: clientProfile
+    description: "Client profile › Documents — DocumentListRoute(entityType = clients, entityId = clientId), default profile (converged 2026-11-28; feature/client's own list removed)"
+  - type: from_feature
+    source: loanProfile
+    description: "Loan profile › Documents row, and the loan summary menu › Documents — DocumentListRoute(entityType = loans, entityId = loanId)"
+  - type: from_feature
+    source: groupDetail
+    description: "Group detail › Documents — default profile"
+  - type: from_feature
+    source: savingsSummary
+    description: "Savings summary › Documents — default profile"
+
+flow_logic:
+  - { trigger: "back",                        to: clientProfile,   type: pop,  note: "or loanProfile / savingsSummary / groupDetail — whichever opened the list" }
+  - { trigger: "card › View",                 to: documentPreview, type: push, note: "images and PDFs in-app; other types open with the platform viewer" }
+  - { trigger: "Upload FAB / empty-state tile", to: documentUpload, type: push, note: "new document; name pre-fills with the derived title" }
+  - { trigger: "card › More › Replace file",  to: documentUpload,  type: push, note: "documentId set — replaces that document's file" }
+
+transitions:
+  - { id: load,             from: loading,  trigger: "GET documents resolves",            to: [content, empty, error, offline], decided_by: "list result (non-empty → content, empty → empty, failed with no cache → error) + network monitor (cache only → offline)" }
+  - { id: retry,            from: error,    trigger: "Retry",                             to: loading }
+  - { id: reconnect,        from: offline,  trigger: "network returns",                   to: loading }
+  - { id: search,           from: content,  trigger: "type in Search documents",          to: content, side_effects: ["list filtered in place"] }
+  - { id: filter_category,  from: content,  trigger: "tap a category chip",               to: content }
+  - { id: download_ok,      from: content,  trigger: "Download › file written",            to: content, decided_by: "file exists on the device (or share sheet completed)", side_effects: ["snackbar 'Saved {title}'"] }
+  - { id: download_failed,  from: content,  trigger: "Download › fetch or write failed",    to: content, side_effects: ["snackbar 'Couldn't download {title}'"] }
+  - { id: edit_saved,       from: content,  trigger: "More › Edit details › Save (bottom sheet)", to: content, side_effects: ["snackbar 'Updated {name}'", "card shows the new name"] }
+  - { id: edit_refused,     from: content,  trigger: "server refuses the edit",           to: content, side_effects: ["snackbar 'Couldn't update {title}: {server reason}'"] }
+  - { id: delete_ask,       from: content,  trigger: "More › Delete",                     to: content, side_effects: ["bottom sheet naming the document"] }
+  - { id: delete_confirmed, from: content,  trigger: "confirm Delete",                    to: [content, empty], decided_by: "documents left after the delete (none → empty)" }
+  - { id: delete_refused,   from: content,  trigger: "server refuses the delete",         to: content, side_effects: ["snackbar 'Couldn't delete {title}: {server reason}' — Fineract's message, else 'You don't have permission for this (HTTP 403)'; document stays"] }
+  - { id: upload_returned,  from: [content, empty], trigger: "back from the upload form",  to: loading, decided_by: "the list opened the form (re-read once, never on every resume)" }
+
+states:
+  - { from: loading, to: [content, empty, error, offline] }
+  - { from: content, to: [loading, empty] }
+  - { from: empty,   to: [loading, content] }
+  - { from: error,   to: [loading] }
+  - { from: offline, to: [loading, content] }
+
+error_paths:
+  - { at: loading,  when: "list fails with nothing cached",           recovery: "error state › Retry → loading" }
+  - { at: content,  when: "download fails",                           recovery: "snackbar names the failure; tap Download again" }
+  - { at: content,  when: "edit or delete is refused by the server",  recovery: "snackbar with the server's reason; the document stays as it was" }
+  - { at: documentUpload, when: "upload is refused",                  recovery: "dialog with the server's reason (or the permission message for a bare 403); the form keeps its input" }
+  - { at: offline,  when: "device offline",                           recovery: "cached list; writes and the Upload FAB unavailable until the network returns" }
+
+navigates_to:
+  - { to: documentPreview, when: "document card › View (images, PDFs)" }
+  - { to: documentUpload,  when: "Upload FAB / empty-state tile (new) · More › Replace file (that document)" }

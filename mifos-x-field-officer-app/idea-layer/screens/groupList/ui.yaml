@@ -1,0 +1,427 @@
+# groupList — UI contract. Scaffolded via /idea-plan-add 2026-11-30, enriched via /idea-feature-enrich
+# 2026-11-30 from the list UI audit (real GET /groups?paged=true response, Fineract 1.17.0-SNAPSHOT).
+#
+# Source: feature/groups — GroupsListScreen / GroupsListContent / GroupsCard + GroupsListViewModel.
+# Groups is a TAB ROOT: no own TopAppBar (the dashboard shell draws it), bottom nav visible.
+# Kept from source: search + filter toggle, sort / office chips + Clear, tap → GroupsDetailRoute,
+# the sync tick, the Create Group FAB, every existing test tag. New tags are added, none renamed.
+# Removed 2026-11-30 (operator): the long-press selection + Download — choosing groups to keep on the
+# device is Settings → Offline sync's job (offlineSync feature), not a second entry point here.
+
+schema_version: "3.1"
+screen_id: groupList
+name: Groups
+status: enriched
+archetype: index_list           # alias_of list_screen — filter chip row + result count + list/grid
+
+shell:
+  bottom_navigation_visible: true
+  top_app_bar_visible: false     # drawn by the dashboard shell above every tab root
+  fab_visible: true              # Create Group — only when the caller supplies onCreateGroup
+  drawer_accessible: false
+
+business_logic:
+  kind: crud
+  processing_kind: on_demand
+  library_refs: []
+  external_library_refs: [ktorfit, store5]
+  required_modules: [core/data, core/model, core/network, core/store, core/ui, core/designsystem, feature/groups]
+  description: >-
+    Lists every group the officer services from one cached Store5 read (GET /groups?paged=true), and
+    lets the officer narrow it by search, status and office, sort it and open a group. Status label,
+    officer name, dates and the parent center are derived on the client from fields the list response
+    already carries — no per-row request.
+
+feature_profile:
+  combo_id: read_detail          # one Store key (Unit) → ScreenDataStream → stateIn(WhileSubscribed(5000)); not page-key paging
+  facets: [content, offline]
+  archetype: screen-content      # ScreenContent / RefreshableScreenContent, not PagingScreenContent
+  store_archetype: NETWORK_WITH_CACHE   # GroupRepositoryImpl.groupsStream — AppStoreIds.Groups, FetchPolicy.NETWORK_WITH_CACHE
+  recipe_ref: FEATURE_LAYER_BUILD_GUIDE
+  heal: auto
+  profile_hash: scaffold-default
+
+# ──────────────── STATES ────────────────
+states: [loading, content, empty, filtered_empty, error, offline, searching, filters_applied, sort_filter_sheet]
+initial_state: loading
+# Search / filter / sort redesign (Stitch, approved 2026-11-30) — the same pattern as clientList: only
+# the pill search bar is pinned; status chips, office chips and the summary line scroll with the cards;
+# sort and office live in a bottom sheet.
+
+state_detail:
+  - id: loading
+    components: [toolbar, status_chip_row, group_skeletons]
+    demo_data: &bar
+      tabTitle: "Groups"
+  - id: content
+    components: [toolbar, status_chip_row, result_count, group_grid, create_fab]
+    note: "nothing applied: empty search pill, no badge, \"11 groups · Sort: Default order\""
+    demo_data: &content
+      <<: *bar
+      groupCount: 8
+  - id: empty
+    components: [empty_state, create_fab]
+    note: "the officer services no groups — no search, status chips or result count"
+    demo_data: *bar
+  - id: filtered_empty
+    components: [toolbar, status_chip_row, result_count, filtered_empty_state, create_fab]
+    note: "rows exist but search / status / office match none; chips still show their counts"
+    demo_data:
+      <<: *bar
+      query: "zzq"
+  - id: error
+    components: [toolbar, screen_error_retry]
+    demo_data: *bar
+  - id: offline
+    components: [offline_banner, toolbar, status_chip_row, result_count, group_grid]
+    note: "cached rows render under the banner; pull-to-refresh and Create are unavailable"
+    demo_data: *content
+  - id: searching
+    components: [toolbar, status_chip_row, result_count, group_grid]
+    note: "search pill focused with \"arin\" and a clear button; keyboard open; matched letters bold primary; \"3 of 11 groups\""
+    demo_data: { <<: *bar, query: "arin" }
+  - id: filters_applied
+    components: [toolbar, status_chip_row, office_chips, result_count, group_grid, create_fab]
+    note: "office CENTRAL + activation-date sort: badge on the filter button, \"Office: CENTRAL\" chip, \"4 of 11 groups · Sort: Activation date\""
+    demo_data: *content
+  - id: sort_filter_sheet
+    components: [filter_panel]
+    note: "modal bottom sheet over the dimmed list, covering the bottom navigation"
+
+visual_assets: []   # a data list; the empty state is copy + the groups icon only
+
+# ──────────────── COMPONENTS ────────────────
+components:
+  - id: offline_banner
+    type: banner
+    testTag: "groups:list:offline-banner"
+    states: [offline]
+    title: "{strings.screens.groupList.offline_body}"
+    description: "Full-width tertiary-container strip at the top of the tab with a cloud-off icon: You're offline, showing saved groups."
+
+  - id: toolbar
+    type: toolbar
+    testTag: "groups:list:toolbar"
+    description: >-
+      The ONLY pinned element: one fully rounded pill (filled surface-container-high, no outline) —
+      search icon, placeholder "Search name, account or ID", a clear button once typed, and INSIDE the
+      pill at the end the sort-and-filter icon button with a small primary badge counting the active
+      filters (a non-default sort + each selected office). Focused, it takes a primary outline.
+    items:
+      - id: search
+        type: text_field
+        label: "{strings.screens.groupList.search_hint}"
+        accessibility_label: "{strings.screens.groupList.search_hint}"
+        validation: none   # free-text filter over loaded rows; nothing reaches the server
+        testTag: "groups:list:search"
+        matches: [name, accountNo, externalId]
+      - id: filter_toggle
+        type: icon_button
+        icon: filter_list
+        label: "{strings.screens.groupList.filter}"
+        accessibility_label: "{strings.screens.groupList.filter}"
+        testTag: "groups:list:filter-toggle"
+        on_click:
+          action: toggle_filters
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Opens the sort-and-filter bottom sheet (sort radio list + office checkboxes); the status chip row stays on the list."
+            action_contract_hash: "grouplist-filter-toggle"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: status_chip_row
+    type: chip_row
+    testTag: "groups:list:status-chips"
+    states: [loading, content, filtered_empty, offline, searching, filters_applied]
+    scrollable_horizontal: true
+    scrolls_with_list: true   # first item of the grid, not pinned
+    accessibility_label: "{strings.screens.groupList.status_filter}"
+    description: >-
+      The first row of the scrolling list, under the pinned search pill: compact chips All 8 · Active 6
+      · Pending 1 · Closed 1 that fit one line on a phone. Counts come from the loaded rows narrowed by
+      search and office. Single-select: All is selected when no status is; picking another chip replaces
+      the selection. While loading the counts are hidden.
+    chips:
+      - { id: all,     label: "{strings.screens.groupList.status_all}",     testTag: "groups:list:status-chip:all",     count_of: "rows" }
+      - { id: active,  label: "{strings.screens.groupList.status_active}",  testTag: "groups:list:status-chip:active",  count_of: "status.code == clientStatusType.active" }
+      - { id: pending, label: "{strings.screens.groupList.status_pending}", testTag: "groups:list:status-chip:pending", count_of: "status.code == clientStatusType.pending" }
+      - { id: closed,  label: "{strings.screens.groupList.status_closed}",  testTag: "groups:list:status-chip:closed",  count_of: "any other status (closed, rejected, withdrawn)" }
+    on_click:
+      action: select_status_filter
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Tapping Active, Pending or Closed makes it the one status shown (single-select, StatusSelected); tapping All clears the status filter. The grid, the result count and the selected chip update at once."
+        action_contract_hash: "grouplist-status-filter"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: office_chips
+    type: chip_row
+    testTag: "groups:list:active-offices"
+    states: [filters_applied]
+    visible_when: "at least one office is selected"
+    scrolls_with_list: true
+    description: "One removable input chip per selected office, \"Office: CENTRAL ✕\", under the status chips; tapping it removes that office."
+    on_click:
+      action: toggle_office
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Removes the tapped office from the office filter; the grid and counts update at once."
+        action_contract_hash: "grouplist-office-chip-remove"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: filter_panel
+    type: bottom_sheet
+    testTag: "groups:list:filters"
+    states: [sort_filter_sheet]
+    visible_when: "filtersVisible"
+    description: >-
+      Modal bottom sheet "Sort and filter" over the dimmed list, covering the bottom navigation: a Sort
+      by radio list (Default order, Name (A to Z), Account number, Activation date (newest first)), a
+      divider, an Office checkbox list derived from the loaded rows (only when they span more than one
+      office), and a sticky footer with a "Reset" text button and a full-width "Show 4 groups" button
+      that closes the sheet. Choices apply as they are tapped.
+    items:
+      - id: sort_chips
+        type: radio_group
+        testTag: "groups:list:sort"
+        options:
+          - { id: default,         label: "Default order",                               testTag: "groups:list:sort:default" }
+          - { id: name,            label: "{strings.screens.groupList.sort_name}",       testTag: "groups:list:sort:name" }
+          - { id: account_number,  label: "{strings.screens.groupList.sort_account}",    testTag: "groups:list:sort:account" }
+          - { id: activation_date, label: "{strings.screens.groupList.sort_activation}", testTag: "groups:list:sort:activation" }
+        accessibility_label: "{strings.screens.groupList.sort_by}"
+        on_click:
+          action: choose_sort
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Sorts the visible groups by name, account number or activation date (newest first, pending last); Default order returns to the server's order."
+            action_contract_hash: "grouplist-sort"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+      - id: office_checks
+        type: checkbox_group
+        testTag: "groups:list:office-chips"
+        options_from: "distinct officeName over the loaded rows, sorted"
+        accessibility_label: "{strings.screens.groupList.office}"
+        on_click:
+          action: toggle_office
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Toggles an office in the office filter; several offices combine. Options come from the rows on screen, never a second request."
+            action_contract_hash: "grouplist-office-filter"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+      - id: sheet_reset
+        type: text_button
+        label: "Reset"
+        accessibility_label: "Reset sort and office filter"
+        testTag: "portfolio:sheet-reset"
+        on_click:
+          action: sheet_reset
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Returns the sort to Default order and clears the office filter; search and status are left as they are."
+            action_contract_hash: "grouplist-sheet-reset"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+      - id: sheet_show
+        type: button
+        label: "Show {n} groups"
+        accessibility_label: "Show {n} groups"
+        testTag: "portfolio:sheet-show"
+        on_click:
+          action: toggle_filters
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Closes the sheet; the grid already shows the chosen sort and offices."
+            action_contract_hash: "grouplist-sheet-show"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: result_count
+    type: text
+    testTag: "groups:list:result-count"
+    states: [content, filtered_empty, offline, searching, filters_applied]
+    scrolls_with_list: true
+    text: "{strings.screens.groupList.result_count}"   # "8 groups" · "3 of 8 groups" when filtered
+    description: "Summary line above the grid: the muted count on the left (8 groups, or 3 of 8 groups when any filter or search is active) and a \"Sort: Activation date ▾\" text button on the right (\"Sort: Default order\" when none) that opens the sort-and-filter sheet."
+    sort_button:
+      testTag: "portfolio:sort-button"
+      on_click:
+        action: toggle_filters
+        action_contract:
+          effect: transform_state
+          library_refs: []
+          description: "Opens the sort-and-filter bottom sheet, the same sheet as the filter button."
+          action_contract_hash: "grouplist-sort-button"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: group_skeletons
+    type: shimmer
+    testTag: "groups:list:skeleton"
+    states: [loading]
+    count: 4
+    description: "Four skeleton cards in the card shape: tile, two text bars, a chip pill and a meta bar."
+
+  - id: group_grid
+    type: grid
+    testTag: "groups:list:grid"
+    refresh_testTag: "groups:list:refresh"
+    states: [content, offline]
+    columns: { compact: 1, medium: 2, expanded: 3 }
+    pull_to_refresh: true
+    description: >-
+      Group cards in a pull-to-refresh grid: one per row on a phone, two on a tablet, three on wide
+      screens, with bottom padding so the Create FAB never covers the last card. Each card is an
+      outlined surface card with the medium corner shape; the whole card is the tap target, no trailing
+      chevron. Card, top to bottom: row 1, a rounded icon tile on primary-container with a groups icon,
+      the group name in title weight, and at the end a small status pill with an icon and a word:
+      "Active" (green-tinted secondary container, check icon), "Pending" (amber tertiary container,
+      clock icon), "Closed" (neutral grey). Row 2, muted small tabular numerals: "#000000003 · GRP-001"
+      (external ID only when present) with a small synced check at the end when the group is saved for
+      offline. Row 3, only when the group belongs to a center: location icon "Centro Las Flores". Row
+      4, a meta row of small icons with labels: person icon "Irving Zepeda", calendar icon "Active since
+      10 Feb 2024" (or "Submitted 1 Apr 2025" for a pending group). Colour is never the only status signal.
+    on_refresh:
+      action: refresh
+      action_contract:
+        effect: call_api
+        library_refs: [ktorfit, store5]
+        description: "Pull-to-refresh: forces a fresh GET /groups through the Store, keeping the current filters; the cached rows stay on screen until the new ones land."
+        action_contract_hash: "grouplist-refresh"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+    item:
+      id: group_card
+      type: card
+      testTag: "groups:list:row"
+      description: >-
+        OutlinedCard, 12dp radius, 16dp padding. Row 1: a 40dp rounded tile on primaryContainer with
+        the groups icon, then the group name in title
+        weight (one line, ellipsis) and, trailing, the status chip (pill: Active on the success tone,
+        Pending on amber, Closed neutral grey). Row 2: "#000000003 · GRP-001" in tabular numerals,
+        muted; the external ID part is omitted when absent. Row 3 (only with a parent center): a
+        location icon + "Centro Las Flores". Row 4 meta, small icons, muted: person icon + "Irving
+        Zepeda", then calendar icon + "Active since 10 Feb 2024" (or "Submitted 1 Apr 2025" when
+        pending). Office line ("Head Office") only when the rows span more than one office. A sync
+        tick at the end of row 2 when the group was saved through Settings → Offline sync. No chevron
+        — the whole card is the tap target.
+      fields:
+        - { key: name, from: "group.name", fallback: "{strings.screens.groupList.unnamed}" }
+        - { key: status_label, from: "status.code → localized label", fallback: "status.value", note: "clientStatusType.active → Active; .pending → Pending; .closed → Closed; .rejected → Rejected; .withdrawn → Withdrawn" }
+        - { key: status_tone, from: "status.code", map: { active: success, pending: warning, closed: neutral, rejected: error, withdrawn: error, other: neutral } }
+        - { key: account_line, from: "'#' + accountNo + (externalId ? ' · ' + externalId : '')" }
+        - { key: center, from: "group.centerName", hidden_when: "centerName == null" }
+        - { key: officer, from: "flipName(group.staffName)", note: "'Zepeda, Irving' → 'Irving Zepeda'; hidden when staffName is null" }
+        - { key: date_line, from: "activationDate non-empty ? 'Active since ' + d MMM yyyy : 'Submitted ' + timeline.submittedOnDate", note: "[y,m,d] arrays; the line is hidden when both are empty" }
+        - { key: office, from: "group.officeName", visible_when: "distinct officeName over loaded rows > 1" }
+        - { key: synced, from: "group.sync", note: "check icon with the label Synced" }
+      sub_components:
+        - { id: status_chip, type: chip, testTag: "groups:list:status", read_only: true }
+        - { id: sync_tick, type: icon, testTag: "groups:list:synced", icon: check, accessibility_label: "{strings.screens.groupList.synced}" }
+      on_click:
+        action: open_group
+        action_contract:
+          effect: navigate
+          library_refs: []
+          description: "Opens the group's detail (GroupsDetailRoute with its id) on the outer back stack; works offline on cached rows."
+          action_contract_hash: "grouplist-open-group"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T17:30:00Z"
+
+  - id: create_fab
+    type: fab
+    testTag: "GroupsListCreate"
+    states: [content, empty]
+    hidden_when: "offline, or the caller passes no onCreateGroup"
+    icon: add
+    label: "{strings.screens.groupList.create}"
+    accessibility_label: "{strings.screens.groupList.create}"
+    on_click:
+      action: create_group
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens the Create Group form (CreateGroupRoute); after a synced create the form pops and opens the new group's detail."
+        action_contract_hash: "grouplist-create-fab"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: empty_state
+    type: empty_state
+    testTag: "groups:list:empty"
+    states: [empty]
+    icon: groups
+    title: "{strings.screens.groupList.empty_title}"
+    subtitle: "{strings.screens.groupList.empty_body}"
+
+  - id: filtered_empty_state
+    type: empty_state
+    testTag: "groups:list:filtered-empty"
+    states: [filtered_empty]
+    icon: search_off
+    title: "{strings.screens.groupList.filtered_empty_title}"
+    subtitle: "{strings.screens.groupList.filtered_empty_body}"
+    action:
+      id: filtered_empty_clear
+      type: button
+      label: "{strings.screens.groupList.filter_clear}"
+      accessibility_label: "{strings.screens.groupList.filter_clear}"
+      testTag: "groups:list:filtered-empty-clear"
+      on_click:
+        action: clear_filters
+        action_contract:
+          effect: transform_state
+          library_refs: []
+          description: "Clears the search, status and office filters so every loaded group shows again; the state returns to content."
+          action_contract_hash: "grouplist-filtered-empty-clear"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+  - id: screen_error_retry
+    type: error_state
+    testTag: "groups:list:error"
+    states: [error]
+    title: "{strings.screens.groupList.error_title}"
+    label: "{strings.screens.groupList.retry}"
+    accessibility_label: "{strings.screens.groupList.retry}"
+    on_click:
+      action: retry
+      action_contract:
+        effect: call_api
+        library_refs: [ktorfit, store5]
+        description: "Re-runs the groups read after it failed with nothing cached; if a search or filter is set it is cleared first, then the list loads again."
+        action_contract_hash: "grouplist-retry"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-11-30T16:00:00Z"
+
+# ──────────────── LAYOUT ────────────────
+layout:
+  order: [offline_banner, toolbar, status_chip_row, office_chips, result_count, group_grid, create_fab]
+  pinned: [offline_banner, toolbar]   # everything below scrolls with the grid (header item)
+  overlays: [filter_panel]
+  horizontal_padding: 16dp
+  breakpoints:
+    compact: "< 600dp — one card per row; toolbar full width"
+    medium: "600–840dp — two cards per row"
+    expanded: "≥ 840dp — three cards per row; content capped near 1200dp and centred"
+
+# ──────────────── ACCESSIBILITY ────────────────
+a11y:
+  - "status is text in the chip, never colour alone"
+  - "each card reads as one node: name, status, account, center, officer, date"
+  - "status chips announce their count: 'Active, 6 groups, selected'"
+  - "the filter button (\"Sort and filter, n active\"), the sync tick and the FAB carry labels"
+  - "the sheet's sort options are a radio group and the offices a checkbox group"
+  - "tap targets ≥ 48dp"
