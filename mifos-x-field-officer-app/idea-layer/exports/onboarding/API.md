@@ -1,67 +1,70 @@
 <!--
-generated_by: /idea-feature-export
-generated_at: 2026-11-05T00:50:00Z
+generated_by: /idea-feature-export-spec
+generated_at: 2026-12-07T11:00:00Z
 feature_id: onboarding
-generated_from_feature_version: "1.0"
-prior_version: "2026-11-04T18:06:00Z"
+generated_from_feature_version: "2.0"
+prior_version: "2026-11-05T00:50:00Z"
 sources:
   - screens/onboarding/api.yaml
   - screens/onboarding/data-flow.yaml
   - screens/onboarding/docs.yaml
-regen_reason: "2026-11-05 operator decisions A+B: writes section now covers both AllowAll (both=true) and ContinueWithChoices (as-shown) paths; terms_url added to local reads; open-url capability added"
+regen_reason: "2026-12-07 D1 redesign: + platform and permission reads, platform calls (permission request / app settings / store links); save error is the inline save_failed_text"
 -->
 
 # API — Onboarding
 
-Pre-auth and local-only: no Fineract call, no DTO, no permission. The only I/O is three local preference
-writes through `UserDataRepository` into `core/datastore` (multiplatform-settings), done once when the
-officer taps either privacy button — **Allow and get started** (saves both consents ON) or **Continue**
-(saves consents exactly as the switches show).
+Pre-auth and local-only: no Fineract call, no DTO, no Fineract permission. Onboarding reads local config and the
+device's permission state, asks for device permissions through `core/platform`, and writes three local
+preferences when the officer taps either privacy button.
 
 ## Endpoints (0)
 
-None — `api.yaml#endpoints: []` (navigation + local prefs only).
+None — `api.yaml#endpoints: []`.
 
 ## Local reads
 
-| id | Source | Value |
+| id | Source | Value / use |
 |---|---|---|
-| privacy_policy_url | `kpt.core.model.config.AppPrivacyConfig.PRIVACY_POLICY_URL` (generated from `app-profile/app.yaml#org.privacy_url`) | `https://mifos-products.pages.dev/mobile/field-officer/privacy/` |
-| terms_url | `kpt.core.model.config.AppOrgLinks["terms"]` (generated from `app-profile/app.yaml#org.links.terms`) | `https://mifos-products.pages.dev/mobile/field-officer/terms/` |
-| consent_defaults | `AppPrivacyConfig.ANALYTICS_ENABLED_BY_DEFAULT` / `CRASH_REPORTING_ENABLED_BY_DEFAULT` (`app-profile/app.yaml#privacy`) | analytics false · crash reporting false — the switches start OFF regardless; onboarding never pre-ticks consent |
+| privacy_policy_url | `AppPrivacyConfig.PRIVACY_POLICY_URL` | `https://mifos-products.pages.dev/mobile/field-officer/privacy/` |
+| terms_url | `AppOrgLinks["terms"]` | `https://mifos-products.pages.dev/mobile/field-officer/terms/` |
+| consent_defaults | `AppPrivacyConfig.ANALYTICS_ENABLED_BY_DEFAULT` / `CRASH_REPORTING_ENABLED_BY_DEFAULT` | both false — switches start OFF regardless |
+| platform | `OnboardingPlatform` expect/actual (feature/onboarding) | Mobile (android, ios) · Desktop · Web (js, wasmJs) — picks the page set |
+| permission_status | `PermissionRequester.isGranted(listOf(p))` for Location, Camera, Notifications | on entering Before you start / desktop step 3, and on resume after app settings |
+| store_links | `AppOrgLinks["play_store"]`, `AppOrgLinks["app_store"]`, `AppOrgLinks["product"]` | web step 3; a badge with no link is hidden; QR encodes `product` |
+
+## Platform calls (nothing persisted by onboarding — the OS keeps the answers)
+
+| id | Target | Platforms | Result |
+|---|---|---|---|
+| request_permission | `PermissionRequester.request(listOf(p))` | android, ios, desktop | Granted / Denied / DeniedPermanently |
+| open_app_settings | `PermissionRequester.openAppSettings()` | android, ios | app system settings; desktop/web no-op |
+| open_store_link | `UrlLauncher.openUrl(url)` | web | listing in a new tab |
 
 ## Local writes (on Allow and get started or Continue, in this order)
 
-Both privacy buttons execute the same three writes in the same order. The difference is the values passed to
-the first two calls:
-
 | # | id | Target | Allow and get started | Continue | Applied / read by |
 |---|---|---|---|---|---|
-| 1 | analytics_consent | `UserDataRepository.setAnalyticsConsent(granted: Boolean)` | `true` | switch value | `PrivacyConsentApplier` — `observeAnalyticsConsent` → `AnalyticsHelper.setCollectionEnabled` + `setConsent` |
-| 2 | crash_reporting_consent | `UserDataRepository.setCrashReportingConsent(granted: Boolean)` | `true` | switch value | `PrivacyConsentApplier` — `observeCrashReportingConsent` → `CrashReporter.setCollectionEnabled` |
-| 3 | first_time_done | `UserDataRepository.setFirstTimeState(firstTimeState = false)` | `false` | `false` | `RootNavViewModel` — `firstTimeUser` false → `RootNavState.Auth`; written LAST so consent is stored before the root state moves on |
+| 1 | analytics_consent | `UserDataRepository.setAnalyticsConsent(granted)` | `true` | switch value | `PrivacyConsentApplier` → `AnalyticsHelper.setCollectionEnabled` + `setConsent` |
+| 2 | crash_reporting_consent | `UserDataRepository.setCrashReportingConsent(granted)` | `true` | switch value | `PrivacyConsentApplier` → `CrashReporter.setCollectionEnabled` |
+| 3 | first_time_done | `UserDataRepository.setFirstTimeState(false)` | `false` | `false` | `RootNavViewModel` → `RootNavState.Auth`; written LAST |
 
 ## Failure
 
-Any write throws → `OnboardingError.LocalWriteFailed` (`local_write_failed`): `saving = false`,
-`saveFailed = true`, `save_error_snackbar` shows, the privacy page stays with both buttons re-enabled,
-and `setFirstTimeState(false)` is not called — nothing partial is treated as done
-(data-flow `on_allow_get_started.error_state: privacy` / `on_continue_choices.error_state: privacy`).
+Any write throws → `OnboardingError.LocalWriteFailed` (`local_write_failed`): `saving = false`, `saveFailed = true`,
+`save_failed_text` shows above the buttons, both buttons re-enabled, `setFirstTimeState(false)` not called.
+A refused permission is not a failure — the row shows how to enable it later and Continue stays enabled.
 
 ## Persistence
 
-`clearUserData` (sign-out) copies the loaded record and resets only session fields, so `firstTimeUser` and
-both consents survive sign-out.
+`clearUserData` (sign-out) resets only session fields, so `firstTimeUser` and both consents survive sign-out.
 
-## Open-URL (agreement links)
+## Open-URL
 
-Both links in `agreement_text` open in-app via `UrlLauncher.launchInApp` (core-base/platform, `cmp-open-url`
-3.5.34). No write occurs; closing the in-app view returns to the privacy page with switches unchanged.
-
-| id | URL constant | Resolved value |
+| id | URL constant | Mode |
 |---|---|---|
-| terms_link | `AppOrgLinks["terms"]` | `https://mifos-products.pages.dev/mobile/field-officer/terms/` |
-| privacy_policy_link | `AppPrivacyConfig.PRIVACY_POLICY_URL` | `https://mifos-products.pages.dev/mobile/field-officer/privacy/` |
+| terms_link | `AppOrgLinks["terms"]` | in-app (`launchInApp`) |
+| privacy_policy_link | `AppPrivacyConfig.PRIVACY_POLICY_URL` | in-app (`launchInApp`) |
+| google_play_badge | `AppOrgLinks["play_store"]` | new tab (`openUrl`) |
+| app_store_badge | `AppOrgLinks["app_store"]` | new tab (`openUrl`); hidden while unset |
 
-Error: `NoBrowserAvailable` — `launchInApp` returning false is caught; the privacy page stays as-is with
-both switches unchanged.
+Error: `NoBrowserAvailable` — caught; the page stays unchanged.
