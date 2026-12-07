@@ -1,20 +1,20 @@
 <!--
 generated_by: /idea-feature-export-spec
-generated_at: 2026-12-07T11:00:00Z
+generated_at: 2026-12-07T23:05:00Z
 feature_id: onboarding
 generated_from_feature_version: "2.0"
-prior_version: "2026-11-05T00:50:00Z"
+prior_version: "2026-12-07T11:00:00Z"
 sources:
   - screens/onboarding/api.yaml
   - screens/onboarding/data-flow.yaml
   - screens/onboarding/docs.yaml
-regen_reason: "2026-12-07 D1 redesign: + platform and permission reads, platform calls (permission request / app settings / store links); save error is the inline save_failed_text"
+regen_reason: "2026-12-07: permissions through Calf (calf-permissions) instead of core/platform PermissionRequester; store links open with UrlLauncher.launchInBrowser; App Store fallback when unset"
 -->
 
 # API — Onboarding
 
 Pre-auth and local-only: no Fineract call, no DTO, no Fineract permission. Onboarding reads local config and the
-device's permission state, asks for device permissions through `core/platform`, and writes three local
+device's permission state, asks for device permissions through Calf (`calf-permissions`), and writes three local
 preferences when the officer taps either privacy button.
 
 ## Endpoints (0)
@@ -29,16 +29,16 @@ None — `api.yaml#endpoints: []`.
 | terms_url | `AppOrgLinks["terms"]` | `https://mifos-products.pages.dev/mobile/field-officer/terms/` |
 | consent_defaults | `AppPrivacyConfig.ANALYTICS_ENABLED_BY_DEFAULT` / `CRASH_REPORTING_ENABLED_BY_DEFAULT` | both false — switches start OFF regardless |
 | platform | `OnboardingPlatform` expect/actual (feature/onboarding) | Mobile (android, ios) · Desktop · Web (js, wasmJs) — picks the page set |
-| permission_status | `PermissionRequester.isGranted(listOf(p))` for Location, Camera, Notifications | on entering Before you start / desktop step 3, and on resume after app settings |
-| store_links | `AppOrgLinks["play_store"]`, `AppOrgLinks["app_store"]`, `AppOrgLinks["product"]` | web step 3; a badge with no link is hidden; QR encodes `product` |
+| permission_status | Calf `rememberPermissionState(Permission.FineLocation \| Camera \| Notification).status` | observed live (incl. on resume after app settings); Denied before asking = Not asked, Denied with rationale = Denied, Denied without rationale after asking = Denied permanently |
+| store_links | `AppOrgLinks["play_store"]`, `AppOrgLinks["app_store"]`, `AppOrgLinks["product"]` | web step 3; App Store fallback while unset; QR encodes `product` |
 
 ## Platform calls (nothing persisted by onboarding — the OS keeps the answers)
 
 | id | Target | Platforms | Result |
 |---|---|---|---|
-| request_permission | `PermissionRequester.request(listOf(p))` | android, ios, desktop | Granted / Denied / DeniedPermanently |
-| open_app_settings | `PermissionRequester.openAppSettings()` | android, ios | app system settings; desktop/web no-op |
-| open_store_link | `UrlLauncher.openUrl(url)` | web | listing in a new tab |
+| request_permission | Calf `PermissionState.launchPermissionRequest()` | android, ios, desktop | status Granted / Denied(shouldShowRationale) |
+| open_app_settings | Calf `PermissionState.openAppSettings()` | android, ios | app system settings |
+| open_store_link | `UrlLauncher.launchInBrowser(url)` | web | listing in a new tab |
 
 ## Local writes (on Allow and get started or Continue, in this order)
 
@@ -64,7 +64,7 @@ A refused permission is not a failure — the row shows how to enable it later a
 |---|---|---|
 | terms_link | `AppOrgLinks["terms"]` | in-app (`launchInApp`) |
 | privacy_policy_link | `AppPrivacyConfig.PRIVACY_POLICY_URL` | in-app (`launchInApp`) |
-| google_play_badge | `AppOrgLinks["play_store"]` | new tab (`openUrl`) |
-| app_store_badge | `AppOrgLinks["app_store"]` | new tab (`openUrl`); hidden while unset |
+| google_play_badge | `AppOrgLinks["play_store"]` | new tab (`launchInBrowser`) |
+| app_store_badge | `AppOrgLinks["app_store"]` | new tab (`launchInBrowser`); fallback button while unset |
 
 Error: `NoBrowserAvailable` — caught; the page stays unchanged.
