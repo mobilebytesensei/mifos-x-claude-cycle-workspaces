@@ -1,7 +1,7 @@
 # Release 1 screen design: one feature at a time
 
 **Date:** 2026-12-07 · **Epic:** MIFOSAC-824 · **Replaces:** the single design story MIFOSAC-830 and the spec story
-MIFOSAC-807, which become umbrellas · **Status:** tickets created 7 Dec (MIFOSAC-857…876); design direction final (MIFOSAC-803)
+MIFOSAC-807, which become umbrellas · **Status:** tickets created 7 Dec (MIFOSAC-857…876), D2a added 8 Dec (MIFOSAC-877); design direction final (MIFOSAC-803)
 
 ## Decisions this plan builds on
 
@@ -44,8 +44,9 @@ Designs must be approved before the build week that needs them. The build weeks 
 
 | # | Jira | Feature | Build story | Approve by | Hours |
 |---|---|---|---|---|---:|
-| D1 | [MIFOSAC-857](https://mifosforge.jira.com/browse/MIFOSAC-857) | Onboarding, per platform ✅ approved 7 Dec | 831 | 8 Dec | 2 |
+| D1 | [MIFOSAC-857](https://mifosforge.jira.com/browse/MIFOSAC-857) | Onboarding, per platform ✅ approved and merged 7 Dec (#2715) | 831 | 8 Dec | 2 |
 | D2 | [MIFOSAC-858](https://mifosforge.jira.com/browse/MIFOSAC-858) | Sign-in, server and first-run download | 831 | 9 Dec | 3 |
+| D2a | [MIFOSAC-877](https://mifosforge.jira.com/browse/MIFOSAC-877) | Server configuration: demo instances and your own servers | 831 | 9 Dec | 2 |
 | D3 | [MIFOSAC-859](https://mifosforge.jira.com/browse/MIFOSAC-859) | App lock: passcode, fingerprint / face unlock, auto-lock | 728, 730, 433 | 9 Dec | 2 |
 | D4 | [MIFOSAC-860](https://mifosforge.jira.com/browse/MIFOSAC-860) | App shell and Home (finalise all roles, tablet, avatar menu) | 831 | 9 Dec | 2 |
 | D5 | [MIFOSAC-861](https://mifosforge.jira.com/browse/MIFOSAC-861) | Global search | 831 | 10 Dec | 2 |
@@ -64,10 +65,11 @@ Designs must be approved before the build week that needs them. The build weeks 
 | D18 | [MIFOSAC-874](https://mifosforge.jira.com/browse/MIFOSAC-874) | Notes and documents with camera | 838 | 22 Dec | 2 |
 | D19 | [MIFOSAC-875](https://mifosforge.jira.com/browse/MIFOSAC-875) | Inbox: waiting for approval | 840 | 23 Dec | 2 |
 | D20 | [MIFOSAC-876](https://mifosforge.jira.com/browse/MIFOSAC-876) | Reports | 839 | 23 Dec | 2 |
-| | | **Total** | | | **48** |
+| | | **Total** | | | **50** |
 
-The 48 hours replace the earlier 32 hours for MIFOSAC-830 (20) and MIFOSAC-807 (12). The difference is the content
-specification and the review round each feature now gets. The December total moves from 335 to 351 hours for design, plus the app-lock build (below).
+The 50 hours replace the earlier 32 hours for MIFOSAC-830 (20) and MIFOSAC-807 (12). The difference is the content
+specification and the review round each feature now gets. The December total moves from 335 to 353 hours for design, plus the app-lock build (below).
+D2a (2h) was split out of D2 on 8 Dec, so server configuration gets its own content proposal and review.
 
 ## The tickets
 
@@ -136,6 +138,8 @@ specification and the review round each feature now gets. The December total mov
   - **Platforms:** the same page on mobile, desktop and web, in the D1 visual system.
 - **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-811 · **Week:** fo-1.0-w1 · **Estimate:** 2h (+1h privacy page)
 
+- **Done.** Built and merged 7 Dec in [openMF/mifos-x-field-officer-app#2715](https://github.com/openMF/mifos-x-field-officer-app/pull/2715)
+  (`ec8e0fb`), all checks green, checked on a physical Android device; MIFOSAC-857 closed 8 Dec.
 - **Approved 7 Dec 2026.** 13 screens in the Stitch project [*Mifos Field Operations App*](https://stitch.google.com/projects/7827654798820675169):
 
   | Platform | Screens |
@@ -156,10 +160,11 @@ specification and the review round each feature now gets. The December total mov
     - Desktop step 3: the character was missing.
 
 ### D2 · [MIFOSAC-858] Sign-in, server and first-run download
-- **Screens:** Sign in · Choose server/tenant · First-run "Get ready for offline". (The passcode and biometric setup that follows is D3.)
+- **Screens:** Sign in · First-run "Get ready for offline". (Choosing or adding a server is D2a; the passcode and
+  biometric setup that follows is D3.)
 - **Content:**
   - Sign in shows the institution's logo and name (from branding), plus username and password.
-  - "Server" is a small text link showing the current tenant.
+  - "Server" is a small text link showing the current tenant. It opens the D2a server screen.
   - The first run downloads the officer's offices, clients, today's meetings, products and their permissions, with
     a progress bar and the size.
 - **Shown only with:** everyone.
@@ -167,6 +172,35 @@ specification and the review round each feature now gets. The December total mov
 - **States:** wrong password · account locked · no network at sign-in (offline sign-in with the passcode only after
   a first online sign-in) · download paused or resumed.
 - **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-811 · **Week:** fo-1.0-w1 · **Estimate:** 3h
+
+### D2a · [MIFOSAC-877] Server configuration: demo instances and your own servers
+- **Why its own ticket (8 Dec):** anyone should be able to try the app on a published demo instance, and an
+  institution should be able to add its own Mifos X server and use it. Today the app caches the published
+  instances (with demo sign-ins per role) but keeps only one current server; there is no saved list of your own.
+- **Screens:** Servers (the list) · Add or edit server · Demo sign-ins for an instance · Switch server confirmation.
+- **Content:**
+  - Two sections:
+    - **Demo instances:** the published list, kept on the device so it works offline. Each row shows the name,
+      host, tenant, a *Demo* badge and the roles you can try.
+    - **Your servers:** the ones added on this device.
+  - The server in use is marked *In use*, with the signed-in user's name.
+  - **Add server:** name, server URL (https by default), tenant ID. Port and API path sit under *Advanced* with the
+    usual defaults. *Test connection* checks that the server answers as Mifos X and the tenant exists before Save
+    is enabled.
+  - **Demo instance:** *Try as {role}* (field officer, supervisor, …) fills the published demo sign-in for that role.
+- **Shown only with:** everyone. Opened from the *Server* link on sign-in (D2) and from Settings › Server. No
+  permission code is needed; it is used before sign-in.
+- **Actions:** Use this server · Add server · Test connection · Save · Edit · Delete (your own servers only, with
+  confirmation) · Try as {role}.
+- **States:**
+  - Loading · offline (the saved demo list with its last-updated time) · no servers of your own yet (empty, with
+    Add server).
+  - Test connection failed: unreachable · certificate problem · not a Mifos X server · tenant not found. Duplicate
+    server.
+  - Switching while signed in: confirm that you will be signed out. Changes not yet synced block the switch until
+    they sync or are discarded on purpose.
+  - An `http` address is allowed only with a clear warning. Passwords for your own servers are never saved.
+- **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-811 · **Week:** fo-1.0-w1 · **Estimate:** 2h
 
 ### D3 · [MIFOSAC-859] App lock: passcode, fingerprint / face unlock, auto-lock
 - **Screens:** Set passcode (create and confirm) · Turn on fingerprint or face unlock · Lock screen · Wrong
