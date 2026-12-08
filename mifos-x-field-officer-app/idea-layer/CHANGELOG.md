@@ -1,5 +1,11 @@
 # Idea Evolution Log — mifos-x-field-officer-app
 
+## 2026-12-08 — D5: global search (/idea-evolve → /idea-plan-add enhance search)
+- **What**: Search opens from Home's search bar, focused, with recent searches and recently opened records before typing. Type chips (All · Clients · Groups · Centres · Loans · Savings) appear only for types the user can read. It searches as you type after 2 characters; results from data on the device show at once and server results join. Results are grouped by type (header + count, up to 3, See all) with name, account number, parent and a status chip. Offline it searches the device; a server error keeps device results with Retry. The Exact match checkbox and the create FAB are removed; tablet and wide use a 720dp column.
+- **Why**: D5 (MIFOSAC-861) of the Release 1 screen design plan; the operator chose search as you type and removing Exact match and the FAB (8 Dec).
+- **Requirements**: FR-SRCH-01..06 added (FR-012 is the as-built v1).
+- **Docset**: screens/search imported as built the same day, now marked enrich_staleness: stale → /idea-feature-enrich search; Stitch frames for review next.
+
 ## 2026-12-08 — One progress indicator; shimmer for loading (/idea-plan-add requirement)
 - **What**: Submitting data (sign in, save, approve, collect, sign out…) shows one indicator only — the Mifos logo Lottie as an overlay (`AppProgressIndicatorOverlay`). Loading data never shows a spinner or the Lottie: it shows a shimmer skeleton shaped like the screen (existing `KptShimmerLoadingBox` / `RowLoadingShimmer` / `CardLoadingSkeleton`, as Home's dashboard skeleton already does). Home and Server configuration loading move from the Lottie to shimmer.
 - **Why**: operator 2026-12-08 — "keep progressbar along the whole application only one … wherever we need to submit data show this overlay and also loading data should be existing shimmer loading according to screen".

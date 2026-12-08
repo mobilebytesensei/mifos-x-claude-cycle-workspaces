@@ -1,0 +1,86 @@
+# search — data flow. IMPORTED 2026-12-08 (as built); REGENERATED 2026-12-08 for D5 (MIFOSAC-861) via /idea-data-flow
+# (cascade of /idea-feature-enrich). Inputs: ui.yaml + api.yaml + flow.yaml.
+
+schema_version: "3.1"
+feature: search
+
+permissions:
+  source: "SessionRepository.user.permissions (persisted at sign-in)"
+  predicate: "PermissionChecker.has(code)"
+  readable_types: "client READ_CLIENT · group READ_GROUP · centre READ_CENTER · loan READ_LOAN · savings READ_SAVINGSACCOUNT"
+  effect: "an unreadable type is never queried (device or server), never drawn and never offered as a chip"
+
+query_key:
+  shape: "SearchKey(query: String (trimmed, 2+ chars), types: Set<SearchType> (readable ∩ selected chip))"
+  debounce: "~300 ms after the last keystroke; the keyboard Search key skips the wait"
+  cancellation: "flatMapLatest on the key — a newer key abandons both the device and the server reads of the older one"
+
+screen_state_resolution:
+  rule: >
+    idle_recents when the query is under 2 characters and a recent list is non-empty (no_recents when both are empty);
+    searching while nothing has arrived for the current key; results_grouped (All) or results_single_type (a chip) as
+    soon as device rows arrive, updated when server rows merge; offline when the device is offline (device rows only);
+    server_error when GET /search failed (device rows stay); no_results when both sources returned nothing.
+
+entries:
+  - id: recent_searches
+    trigger: on_mount
+    source: "RecentSearchRepository.recentQueries(userId) — device store"
+    shape: "List<String> (max 5, newest first)"
+    cardinality: many
+    fetch_policy: OFFLINE_LOCAL_ONLY
+    target_state: idle_recents
+    is_empty: "both recent lists empty → no_recents"
+
+  - id: recently_opened
+    trigger: on_mount
+    source: "RecentlyOpenedRepository.recent(userId) — written by every record detail on open"
+    shape: "List<RecentRecord(type, id, name, meta)> (max 5)"
+    cardinality: many
+    fetch_policy: OFFLINE_LOCAL_ONLY
+    target_state: idle_recents
+
+  - id: device_results
+    trigger: on_query_change
+    gated_by_any: [READ_CLIENT, READ_GROUP, READ_CENTER, READ_LOAN, READ_SAVINGSACCOUNT]
+    source: "OfflineSearchRepository.search(key) — the offline download tables, name / account number LIKE query"
+    shape: "List<SearchHit(type, id, name, accountNo, parentName, officeName, status, source = DEVICE)>"
+    cardinality: many
+    fetch_policy: OFFLINE_LOCAL_ONLY
+    target_state: results_grouped
+    loading_state: searching
+    note: "renders first; the only source when offline"
+
+  - id: server_results
+    trigger: on_query_change
+    gated_by_any: [READ_CLIENT, READ_GROUP, READ_CENTER, READ_LOAN, READ_SAVINGSACCOUNT]
+    source: "SearchRepository.searchStream(SearchResourcesKey(query, resource = readable types, exactMatch = false))"
+    shape: "ScreenState<List<SearchedEntity>> → SearchHit(source = SERVER); entityType CENTER/GROUP split for the Centres and Groups chips"
+    cardinality: many
+    fetch_policy: NETWORK_WITH_CACHE
+    target_state: results_grouped
+    loading_state: searching
+    error_state: server_error
+    on_error: { nav_target: null, error_code: network_error, scope: server_results_only }
+
+  - id: merge
+    trigger: on_results
+    source: "device_results ⊕ server_results"
+    shape: "List<SearchGroup(type, count, hits)>"
+    rule: "de-duplicate by type + id (server fields win, device officeName kept); group by type in the order Clients · Groups · Centres · Loans · Savings; new server rows append below a group's device rows"
+    is_empty: "no hits from either source → no_results"
+
+  - id: open_result
+    trigger: on_result_click
+    source: "RecentSearchRepository.save(query) + RecentlyOpenedRepository.save(hit)"
+    target_state: "navigates (clientDetail / groupDetail / centerDetail / loanSummary / savingsSummary)"
+    fetch_policy: OFFLINE_LOCAL_ONLY
+
+derived:
+  state_rule: "see screen_state_resolution"
+
+last_generate:
+  command: "/idea-data-flow search"
+  timestamp: "2026-12-08T00:00:00Z"
+  framework_version: "search/2026-12-08"
+  content_hash: "351f96dc51b64baed97a3e2d5cde5c40e1603f49f73b3fd7ac9b51e65c4bea3f"

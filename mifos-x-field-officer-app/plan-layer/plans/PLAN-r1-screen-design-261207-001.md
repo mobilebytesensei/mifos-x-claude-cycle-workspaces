@@ -1,7 +1,7 @@
 # Release 1 screen design: one feature at a time
 
 **Date:** 2026-12-07 · **Epic:** MIFOSAC-824 · **Replaces:** the single design story MIFOSAC-830 and the spec story
-MIFOSAC-807, which become umbrellas · **Status:** tickets created 7 Dec (MIFOSAC-857…876), D2a added 8 Dec (MIFOSAC-877); design direction final (MIFOSAC-803); D1 merged, D2 / D2a / D3 approved 8 Dec (tickets close when merged); next: D4
+MIFOSAC-807, which become umbrellas · **Status:** tickets created 7 Dec (MIFOSAC-857…876), D2a added 8 Dec (MIFOSAC-877); design direction final (MIFOSAC-803); D1 merged, D2 / D2a / D3 / D4 approved 8 Dec, D5 approved 9 Dec (tickets close when merged); app name stays MifosXDroid; one progress indicator (Mifos overlay on submit, screen-shaped shimmer for loading); next: D6
 
 ## Decisions this plan builds on
 
@@ -48,8 +48,8 @@ Designs must be approved before the build week that needs them. The build weeks 
 | D2 | [MIFOSAC-858](https://mifosforge.jira.com/browse/MIFOSAC-858) | Sign-in, server and first-run download ✅ approved 8 Dec (variant C) | 831 | 9 Dec | 3 |
 | D2a | [MIFOSAC-877](https://mifosforge.jira.com/browse/MIFOSAC-877) | Server configuration: your own servers, then demo instances ✅ approved 8 Dec | 831 | 9 Dec | 2 |
 | D3 | [MIFOSAC-859](https://mifosforge.jira.com/browse/MIFOSAC-859) | App lock: passcode, fingerprint / face unlock, auto-lock ✅ approved 8 Dec | 728, 730, 433 | 9 Dec | 2 |
-| D4 | [MIFOSAC-860](https://mifosforge.jira.com/browse/MIFOSAC-860) | App shell and Home (finalise all roles, tablet, avatar menu) | 831 | 9 Dec | 2 |
-| D5 | [MIFOSAC-861](https://mifosforge.jira.com/browse/MIFOSAC-861) | Global search | 831 | 10 Dec | 2 |
+| D4 | [MIFOSAC-860](https://mifosforge.jira.com/browse/MIFOSAC-860) | App shell and Home (finalise all roles, tablet, avatar menu) ✅ approved 8 Dec | 831 | 9 Dec | 2 |
+| D5 | [MIFOSAC-861](https://mifosforge.jira.com/browse/MIFOSAC-861) | Global search ✅ approved 9 Dec | 831 | 10 Dec | 2 |
 | D6 | [MIFOSAC-862](https://mifosforge.jira.com/browse/MIFOSAC-862) | Sync & offline panel | 831 | 10 Dec | 2 |
 | D7 | [MIFOSAC-863](https://mifosforge.jira.com/browse/MIFOSAC-863) | Create sheet and All actions | 831 | 10 Dec | 1 |
 | D8 | [MIFOSAC-864](https://mifosforge.jira.com/browse/MIFOSAC-864) | Clients directory (Clients · Groups · Centres) | 832, 833 | 11 Dec | 3 |
@@ -299,7 +299,8 @@ D2a (2h) was split out of D2 on 8 Dec, so server configuration gets its own cont
     - *First sync still running* — one slim row under the search bar: "Getting your data ready · 52 of 124 clients"
       with a thin progress line; tapping it opens Offline sync. Modules fill in as data arrives.
     - *Sync failed* — the one Home alert the IA allows: a single line with Retry, until resolved.
-    - *Loading* uses the Mifos Lottie; *offline* changes only the sync icon (amber), Home shows cached data.
+    - *Loading* is a Home-shaped shimmer (the Mifos overlay is only for submitting); *offline* changes only the sync
+      icon (amber), Home shows cached data.
   - **Open question:** Home stays the six-module stack the approved frame shows (the 7 Dec "too empty" round
     added it) rather than the earlier three-item Home. D4 keeps it unless the review says otherwise.
 
@@ -315,6 +316,33 @@ D2a (2h) was split out of D2 on 8 Dec, so server configuration gets its own cont
 - **Actions:** open a result · filter by type · clear recent.
 - **States:** offline (searches downloaded data, with an "offline results" note) · no results · searching.
 - **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-812 · **Week:** fo-1.0-w1 · **Estimate:** 2h
+- **Content proposal (8 Dec, for review):** the as-built screen is imported (`screens/search`, from
+  `feature/home/search`). Today it is a primary-colour top bar, a text field you must submit, four filter chips, an
+  Exact match checkbox, a plain list (description over the raw type) and a + FAB for create. D5 replaces it:
+  - **Opening:** tapping Home's search bar opens Search with the field focused and the keyboard up (M3 search view,
+    full screen on phones). Back or the arrow returns to Home.
+  - **Before typing:** *Recent searches* (last 5, each removable, Clear all) and *Recently opened* (last 5 records
+    the officer opened, with a type icon). Nothing else.
+  - **Type chips:** All · Clients · Groups · Centres · Loans · Savings — only the types the user can read
+    (`READ_CLIENT`, `READ_GROUP`, `READ_CENTER`, `READ_LOAN`, `READ_SAVINGSACCOUNT`); no chips when only one type is
+    readable. Centres is new (results already open centre detail).
+  - **Searching:** starts after 2 characters and a short pause, as well as on the keyboard Search key (today it
+    waits for Submit). Results from data on the device show at once; server results join when they arrive. While
+    waiting, result-shaped shimmer rows.
+  - **Results grouped by type** with a header and count ("Clients · 4"), up to 3 rows per group and "See all 4"
+    (selects that chip). Each row: initials or type icon · name · account number · the parent (the client for a
+    loan or savings account, the centre for a group) · status chip (Active, Pending, Closed). Fineract's search
+    response has no office, so rows show the parent instead; office shows only for records already on the device.
+  - **Removed:** the Exact match checkbox (rarely useful; quotes are not supported by the API, so it simply goes)
+    and the + create FAB (Create lives on Home and All actions, D7).
+  - **States:** no results ("No matches for 'xyz'" + "Search all types" when a chip is selected) · offline (searches
+    data on the device, with one line "Offline · results from this device") · server error (device results stay,
+    one line with Retry) · no readable type at all (the search bar is not shown on Home, so the screen is never
+    reached).
+  - **Tablet and wide:** the same screen in a 720dp column with the navigation rail or drawer still visible; never a
+    phone column in a wide canvas.
+  - **Decided (operator, 8 Dec):** search as you type after 2 characters · Exact match dropped · create FAB dropped
+    from Search.
 
 ### D6 · [MIFOSAC-862] Sync & offline panel
 - **Screens:** The sync icon's five states · the "Sync & offline" bottom sheet · Download for offline (choose

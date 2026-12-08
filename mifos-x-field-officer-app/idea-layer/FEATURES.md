@@ -27,7 +27,7 @@
 | 16 | report | — | P0 | — | v1 | ✅ | ✅ | — |
 | 17 | savings | — | P0 | — | v1 | ✅ | ✅ | — |
 | 18 | search-record | — | P0 | — | v1 | ✅ | ✅ | — |
-| 19 | search | — | P0 | — | v1 | ✅ | ✅ | — |
+| 19 | search | search | P0 | signin, home | v2 | ❌ | ❌ | imported 2026-12-08 (as built, feature/home/search) · enhanced 2026-12-08 (D5 MIFOSAC-861 — focused search view, recent searches + recently opened, type chips by permission incl. Centres, search as you type, results grouped by type, device + server results, offline and error lines; Exact match and the create FAB removed — FR-SRCH-01..06) · enrich_staleness: stale |
 | 20 | settings | — | P0 | — | v1 | ✅ | ✅ | — |
 | 21 | home | home | P0 | signin, search, clientList, individualCollectionSheet, checkerInbox, syncAndDrafts, runReports | v2 | ❌ | ❌ | enhanced 2026-12-08 (D4 MIFOSAC-860 — Home per role from the approved Stitch frames: field officer, supervisor, + report viewer; navigation bar / rail / drawer by window; avatar menu; no-meetings, all-caught-up, first-sync and sync-failed states — FR-HOME-01..08) · enrich_staleness: stale |
 | 22 | offlineSync | offlineSync | P1 | settings, clientList, individualCollectionSheet | v2 | ❌ | ❌ | scaffold · enhanced 2026-12-08 (D2 MIFOSAC-858: first-run "Get ready for offline" after the first sign-in, Download now / Later, pause and resume — FR-OFF-09/10) · enrich_staleness: stale |
