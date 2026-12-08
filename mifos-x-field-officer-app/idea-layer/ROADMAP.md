@@ -16,6 +16,8 @@ Also in v2 (Field Operations 1.0, D3, 2026-12-08): the app lock becomes its own 
 
 Also in v2 (Field Operations 1.0, D4, 2026-12-08): the app shell and Home are finalised for every role — Home answers "what do I do today" for a field officer, leads with approvals for a supervisor, and offers Find a client and reports to a read-only user; navigation becomes a bottom bar, rail or drawer depending on the window; the avatar opens the account menu (Profile, Settings, Offline & sync, Help, Sign out).
 
+Also in v2 (white-label, 2026-12-08): partners change only the product branding — logo, app name and organisation come from the app profile — while a fixed "Powered by Mifos Initiative" credit stays on sign-in, the lock screen, onboarding and About; each branded screen is checked with a test partner profile.
+
 In progress with onboarding: Settings → Privacy sheet for analytics and crash reports (FR-SET-PRIV-01) — the onboarding privacy page promises the choice can be changed later; built in the same pass by porting the template's PrivacySheet into the fork-owned feature/settings.
 
 ## v3.0 — Scale

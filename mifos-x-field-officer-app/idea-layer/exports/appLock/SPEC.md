@@ -33,6 +33,7 @@ Five wrong passcodes sign out to full sign-in, keeping encrypted offline data an
 | Entry | offlineSync first_run → setup · RootNavState.UserLocked → unlock · Settings › Security → security |
 | Shell | no bottom nav; top app bar only in security mode |
 | Layout | one commonMain screen; M3 WindowWidthSizeClass compact / medium / expanded |
+| White-label | brand band from app-profile (partner-replaceable); fixed "Powered by Mifos Initiative" at the bottom of setup + unlock (FR-BRAND-01/02) |
 | Design | Stitch project 7827654798820675169 — `mockups/appLock/stitch/` (10 states, 21 frames) |
 
 ## Screens (1)
@@ -93,7 +94,7 @@ Platform calls: `biometric_prompt` (android · ios · desktop · web), `secure_w
 | Timer choice | within institution limit | saved | option disabled | UserDataRepository |
 | Lock trigger | background > 5 s OR idle past timer OR cold start | RootNavState.UserLocked | — | SessionManager.checkTimeout |
 
-## Testing (21 scenarios)
+## Testing (23 scenarios)
 
 | ID | Scenario | Priority |
 |----|----------|----------|
@@ -118,3 +119,5 @@ Platform calls: `biometric_prompt` (android · ios · desktop · web), `secure_w
 | security_change_passcode_wrong_current | Wrong current passcode counts an attempt | medium |
 | security_change_passcode_back_keeps_old | Back before confirming keeps the old passcode | medium |
 | security_biometric_switch_needs_check | Turning the switch on needs one biometric check | medium |
+| powered_by_is_fixed_on_every_lock_state | 'Powered by Mifos Initiative' at the bottom of every setup and unlock state; not in Security | high |
+| partner_branding_fits_the_band | Banco Arin test profile fits the band; credit unchanged | high |

@@ -36,6 +36,7 @@ opens the app lock; sign-in is reached after signing out, switching account, For
 | Entry point | yes — the unauthenticated gate (RootNavState.Auth, onboarding, appLock sign-out) |
 | Shell | no top app bar, no bottom nav (`ui.yaml#shell`) |
 | Layout | one commonMain screen; compact band · medium banner + 480dp column · expanded split (40% indigo pane) |
+| White-label | logo, app name and organisation from app-profile (partner-replaceable; any logo shape fitted in the tile, one line each); fixed "Powered by Mifos Initiative" under the consent line (FR-BRAND-01/02) |
 | Design | Stitch project 7827654798820675169 — `mockups/signin/stitch/` (6 drawn states, 13 frames; variant C) |
 
 ## Screens (1)
@@ -99,7 +100,7 @@ Safe areas: content pads system bars; the consent line is pinned 24dp above the 
 | Throttle | failedAttempts ≥ 5 | locked_out (submit disabled) | warn at 3 | SignInViewModel |
 | After success | first sign-in on this device | offlineSync first_run → appLock setup | home | RootNavViewModel |
 
-## Testing (10 scenarios)
+## Testing (12 scenarios)
 
 | ID | Scenario | Priority |
 |----|----------|----------|
@@ -113,3 +114,5 @@ Safe areas: content pads system bars; the consent line is pinned 24dp above the 
 | layout_wide_split_like_d1 | Wide split, never a phone column | medium |
 | empty_signed_out_by_app_lock | After 5 wrong passcodes the signed-out notice shows | high |
 | locked_session_never_shows_signin | A locked session opens the app lock, not sign-in | high |
+| empty_powered_by_is_fixed | 'Powered by Mifos Initiative' under the consent line, every state and width | high |
+| empty_partner_branding_fits | Banco Arin test profile: logo fits the tile, one-line names, credit unchanged | high |

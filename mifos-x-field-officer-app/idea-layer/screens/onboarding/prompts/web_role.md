@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 31db88b4fc248c68ddea521a5e13a5acc724147b0cba1ca32035b364feaa48a9
+ui_yaml_sha: bd1cb67b9c9fc6e7dea0995692a1b48842620049a806bc5b7d6391eb424638f4
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: f55aa8e0741cec7e51c65a8a873b4f36c8204fbdbf81cf86026591f945676590
+content_hash: 54f644f3075e9e5ee8f336bfe9bb3e128e3a6cb457cd9193af557b174cbaf842
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # onboarding — web_role state
 
-> Auto-generated from screens/onboarding/ui.yaml @ SHA 8c1732734d4d374a
+> Auto-generated from screens/onboarding/ui.yaml @ SHA 8c31a6b0d3088d9e
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -53,7 +53,7 @@ craft_rules_version: v1.5.0
 6. **text** (#intro_body)
 7. **text_button** (#back) — label: "Back", visible_at: ["expanded"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any), on_click: { action: previous_page }
 8. **button** (#next) — on_click: { action: next_page }
-9. **text** (#powered_by) — text: "Powered by Mifos", visible_at: ["expanded"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any)
+9. **text** (#powered_by) — text: "Powered by Mifos Initiative", visible_at: ["compact", "medium", "expanded"] (render EXACTLY these 3, in this order — do not rename, reword, add or drop any)
 
 ## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
 - **animation** (#onboarding_web_role_hero, hero) — The officer at the laptop; three bubbles (Approve, Clients, Reports) float up in a gentle arc, fully inside the panel.

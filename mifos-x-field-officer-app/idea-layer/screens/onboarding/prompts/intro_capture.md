@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 31db88b4fc248c68ddea521a5e13a5acc724147b0cba1ca32035b364feaa48a9
+ui_yaml_sha: bd1cb67b9c9fc6e7dea0995692a1b48842620049a806bc5b7d6391eb424638f4
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: aacdfff4a21c26082015421d0c8a688a7e0c4200cc531ad0c5cd7c6f66b39356
+content_hash: aef72fecc3c8bcff91d7be43010f06031790bc95f7ba1c632a09872bbc077de6
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # onboarding — intro_capture state
 
-> Auto-generated from screens/onboarding/ui.yaml @ SHA 396a1c9788c7ec36
+> Auto-generated from screens/onboarding/ui.yaml @ SHA 5c2e8ed85f50490e
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -52,6 +52,7 @@ craft_rules_version: v1.5.0
 5. **text** (#intro_body)
 6. **page_indicator** (#page_indicator) — visible_at: ["compact", "medium"] (render EXACTLY these 2, in this order — do not rename, reword, add or drop any)
 7. **button** (#next) — on_click: { action: next_page }
+8. **text** (#powered_by) — text: "Powered by Mifos Initiative", visible_at: ["compact", "medium", "expanded"] (render EXACTLY these 3, in this order — do not rename, reword, add or drop any)
 
 ## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
 - **animation** (#onboarding_capture_hero, hero) — The officer photographing a client's ID card at her doorstep; the camera frame focuses, a soft shutter flash, then a green check.

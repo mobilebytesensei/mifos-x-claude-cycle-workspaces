@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 8372b18bef254cde71d592c1527bff1cddac5654dbf5b48d1c1f0d87298d2fcc
+ui_yaml_sha: f37afef3a3be56e44bc1f92eee29c86cc402cc0d90cb537150c3496d88978b5b
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: 9727a63453686ebfb533b5cb12e5b82ec23b36dadc7d8d448e54a67d27b80297
+content_hash: 990b9a2ad9c9339eda95a6a722f23e24b5776aa779a3dab5ff22b82204ec5561
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # signin — locked_out state
 
-> Auto-generated from screens/signin/ui.yaml @ SHA f6c52856b49b0721
+> Auto-generated from screens/signin/ui.yaml @ SHA 913f5c3fdef11e06
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -41,10 +41,11 @@ craft_rules_version: v1.5.0
 ## Visual treatment (THIS SCREEN'S OWN brief — overrides the form archetype default; honor this hierarchy)
 - A calm, confident CREDENTIAL screen for a field worker: generous vertical rhythm, one clear primary action, nothing competing with it. This is the first screen of a banking tool — it should read as trustworthy and quiet, not playful.
 - D1 VISUAL SYSTEM (2026-12-08, D2): Google-style Material 3, flat tonal surfaces, indigo #4338CA primary, Outfit type, generous rounding (24dp cards, full-pill 56dp primary button) — the same system as the approved onboarding screens.
-- Vertical order (variant C, chosen 8 Dec): a left-aligned 56dp tonal tile with the app icon from app-profile/icons/, the headline 'Sign in', the one-line subtitle '{store.title} · {org.name}' from app-profile/app.yaml ('Mifos X Field Officer · Mifos Initiative'), then the two filled pill fields, then the full-width primary Sign in, then a 'Server' section with ONE Home-style list row (tenant 'mifos-bank-1' over host 'apis.mifos.community', chevron). A short legal consent line sits pinned at the bottom. No server branding is read.
+- Vertical order (variant C, chosen 8 Dec): a left-aligned 56dp tonal tile with the app icon from app-profile/icons/, the headline 'Sign in', the one-line subtitle '{store.title} · {org.name}' from app-profile/app.yaml ('Mifos X Field Officer · Mifos Initiative'), then the two filled pill fields, then the full-width primary Sign in, then a 'Server' section with ONE Home-style list row (tenant 'mifos-bank-1' over host 'apis.mifos.community', chevron). A short legal consent line sits pinned at the bottom, and under it, centred, the small muted credit 'Powered by Mifos Initiative'. No server branding is read.
+- WHITE-LABEL (FR-BRAND-01/02): the logo tile, app name and organisation are the PARTNER's product branding from app-profile — any logo shape fits inside the tile with padding (a wide wordmark sits smaller, never stretched), each name stays on one line with ellipsis. 'Powered by Mifos Initiative' is fixed: plain text, never a logo or link, present at every width, never replaced by the partner's name.
 - The SERVER LINK is quiet: body-small text in onSurfaceVariant with the tenant in primary and a small chevron — information first, an affordance second; it must never compete with Sign in.
 - Wide screens: split layout like the D1 onboarding — the start pane is a tonal panel with the D1 field-officer character (indigo saree, phone and shoulder bag) and the institution name; the end pane holds the form card.
-- CLOSED SET — only the listed components and copy: no extra badges, chips, status lines or feature lists (lg: brand panel = mark, app name, one product line).
+- CLOSED SET — only the listed components and copy: no extra badges, chips, status lines or feature lists (lg: brand panel = mark, app name, one product line; the credit stays under the consent line in the form pane).
 - DO NOT add: 'remember me', 'forgot password', 'create account'/'sign up', social or SSO buttons, a QR scanner, an offline-cache banner, an officer/employee ID field, a language picker, or a version footer. None of these exist.
 - NO TOP APP BAR and no chrome above the instance chip: no gear, no overflow, no back arrow. This is the unauthenticated gate — there is nowhere to go back to.
 - RESPONSIVE: compact is a full-width form; md: a centred card on a tinted ground; lg: two panes (brand panel + card) capped near 1200 wide. Never a phone-width max-w cap without an md:/lg: widening.
@@ -56,7 +57,7 @@ craft_rules_version: v1.5.0
 - responsive: any multi-column region MUST be mobile-first and collapse to a single column at narrow/phone widths — never a fixed multi-column grid with no single-column fallback.
 
 ## Composition (top → bottom)
-1. **image** (#logo) — description: "Mifos X mark: square split by a white X into 4 coloured triangles. Never a bank or building icon."
+1. **image** (#logo) — description: "The app icon from app-profile/icons/ — with the Mifos profile the Mifos X mark (square split by a white X into 4 coloured triangles). Never a bank or building icon."
 2. **text_block** (#title)
 3. **outlined_text_field** (#username_field)
 4. **outlined_text_field** (#password_field)
@@ -64,6 +65,7 @@ craft_rules_version: v1.5.0
 6. **button** (#login_button) — disabled_when: ["submitting", "locked_out"] (render EXACTLY these 2, in this order — do not rename, reword, add or drop any), on_click: { action: submit, target: submitting }
 7. **assist_chip** (#instance_chip) — label: "Server · %1$s", on_click: { action: navigate, target: serverconfig }
 8. **legal_text** (#consent_text) — text: "By signing in you accept our %1$s and %2$s.", args: ["Terms & Conditions", "Privacy Policy"] (render EXACTLY these 2, in this order — do not rename, reword, add or drop any)
+9. **text** (#powered_by) — text: "Powered by Mifos Initiative"
 
 ## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
 - **illustration** (#signin_band_hero, hero) — The D1 field officer holding her phone with the app open, transparent-feel tonal background; the band / banner / start-pane art of the approved D2 Sign in screens
@@ -81,6 +83,7 @@ craft_rules_version: v1.5.0
 - inline_banner
 - legal_text
 - outlined_text_field
+- text
 - text_block
 
 ## Shell (app-shell resolved for this state)

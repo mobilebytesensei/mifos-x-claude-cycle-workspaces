@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 31db88b4fc248c68ddea521a5e13a5acc724147b0cba1ca32035b364feaa48a9
+ui_yaml_sha: bd1cb67b9c9fc6e7dea0995692a1b48842620049a806bc5b7d6391eb424638f4
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: 72f98e6521ea3b0665d73ea21d5247e6c64939506969440e4206ea0c3b64e6b3
+content_hash: 104daa17b5b50686c830e585e9ff906b05a332cb70e7fcbd7770dc33a8836d1e
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # onboarding — intro_offline state
 
-> Auto-generated from screens/onboarding/ui.yaml @ SHA 77d02573510f05c1
+> Auto-generated from screens/onboarding/ui.yaml @ SHA bc044862aef8eb6c
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -52,6 +52,7 @@ craft_rules_version: v1.5.0
 5. **text** (#intro_body)
 6. **page_indicator** (#page_indicator) — visible_at: ["compact", "medium"] (render EXACTLY these 2, in this order — do not rename, reword, add or drop any)
 7. **button** (#next) — on_click: { action: next_page }
+8. **text** (#powered_by) — text: "Powered by Mifos Initiative", visible_at: ["compact", "medium", "expanded"] (render EXACTLY these 3, in this order — do not rename, reword, add or drop any)
 
 ## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
 - **animation** (#onboarding_offline_hero, hero) — The officer in a village lane with her phone; the cloud bobs, the sync arrows turn once, a small saved tick pops on the phone.

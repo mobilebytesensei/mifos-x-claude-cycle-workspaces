@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 31db88b4fc248c68ddea521a5e13a5acc724147b0cba1ca32035b364feaa48a9
+ui_yaml_sha: bd1cb67b9c9fc6e7dea0995692a1b48842620049a806bc5b7d6391eb424638f4
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: 6945b8727842715fe74ff7f88cc49adf8b96b8e24cd0ab9ed545a5ad9732925b
+content_hash: 66ccbf6429ccf73c1bc1de51e538ce514fe262456139deca9b8e52d73b1f0a15
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # onboarding — intro_role state
 
-> Auto-generated from screens/onboarding/ui.yaml @ SHA c971b9c440ed44e2
+> Auto-generated from screens/onboarding/ui.yaml @ SHA e425153775d361cb
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -52,6 +52,7 @@ craft_rules_version: v1.5.0
 5. **text** (#intro_body)
 6. **page_indicator** (#page_indicator) — visible_at: ["compact", "medium"] (render EXACTLY these 2, in this order — do not rename, reword, add or drop any)
 7. **button** (#next) — on_click: { action: next_page }
+8. **text** (#powered_by) — text: "Powered by Mifos Initiative", visible_at: ["compact", "medium", "expanded"] (render EXACTLY these 3, in this order — do not rename, reword, add or drop any)
 
 ## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
 - **animation** (#onboarding_role_hero, hero) — The officer with friendly action bubbles (collect, new client, note) floating in one by one; the shield pulses once.

@@ -61,7 +61,7 @@ under reduce motion. No logo is drawn over the hero; on phones the hero scrolls 
 | consent-allow-or-continue-without | two EQUALLY VISIBLE buttons; compact stacked full-width (Allow above); wide: their own equal-width row above Back (Continue left of Allow) |
 | privacy-copy-2026-12-07 | title "Your privacy", lead "Choose what this app may share to help improve it. You can change this any time." (approved Stitch); switch descriptions keep the shipped, more specific wording |
 | agreement-line-terms-and-privacy | ONE `Text` tagged `onboarding_agreement` with inline `LinkAnnotation` spans (Terms & Conditions → `AppOrgLinks["terms"]`, Privacy Policy → `AppPrivacyConfig.PRIVACY_POLICY_URL`, both in-app) |
-| layout-compact-and-wide | compact: full-bleed hero from behind the status bar (~57% intro / ~30% permissions+privacy) with Skip top-end; hero + text are ONE scroll area; dots + 56dp full-width button pinned 24dp from the bottom. medium: same, centred at 560dp. expanded (≥840dp): hero panel ~55% left, content right vertically centred — stepper, headline, body; "Powered by Mifos" bottom-start; Back / Next bottom-end |
+| layout-compact-and-wide | compact: full-bleed hero from behind the status bar (~57% intro / ~30% permissions+privacy) with Skip top-end; hero + text are ONE scroll area; dots + 56dp full-width button pinned 24dp from the bottom. medium: same, centred at 560dp. expanded (≥840dp): hero panel ~55% left, content right vertically centred — stepper, headline, body; "Powered by Mifos Initiative" bottom-start (compact: under the button); Back / Next bottom-end |
 | shared-axis-page-transition | `KptSharedAxis` forward/back (`durationLong1`); Skip, stepper, bottom bar never slide; button crossfade (`durationMedium1`); reduce motion → crossfade |
 | skip-lands-on-privacy | Skip from any intro page → privacy (passes Before you start on mobile) |
 | no-logo-over-hero | no logo or institution name over the hero on any page or layout (supersedes institution-branding, 2026-12-07 on-device review) |
@@ -120,7 +120,7 @@ check "Allowed"), `row_denied` (denied text + Settings); **desk_offline** — `n
 | desktop_notifications_row | `onboarding_desktop_notifications` | desk_offline | "Notifications" — "Tell me about approvals and sync" — Allow / Allowed / Not allowed + Settings |
 | store_badges | `onboarding_store_badges` | web_app | Google Play badge (+ App Store when configured) → listing in a new tab |
 | install_qr | `onboarding_install_qr` | web_app | qrose QR of `AppOrgLinks["product"]`, caption "Scan to install" |
-| powered_by | `onboarding_powered_by` | desk + web pages, permissions, privacy (expanded) | "Powered by Mifos" |
+| powered_by | `onboarding_powered_by` | every page, every width (compact: last line of the bottom bar; expanded: footer start) — fixed, never from app-profile | "Powered by Mifos Initiative" |
 | privacy_title / privacy_lead | `onboarding_privacy_title` / `onboarding_privacy_lead` | privacy | "Your privacy" · "Choose what this app may share to help improve it. You can change this any time." |
 | analytics_switch / crash_reports_switch | `onboarding_analytics_switch` / `onboarding_crash_reports_switch` | privacy | M3 switch rows, default **OFF**, one toggleable node each |
 | no_client_data_note | `onboarding_no_client_data` | privacy | shield callout, `secondaryContainer` |
@@ -265,6 +265,7 @@ privacy page, scroll-together hero.
 | intro_offline_skip_lands_on_privacy | Skip from page 2 → privacy; no permission dialog; switches OFF | high |
 | intro_planned_back_and_swipe | back / swipe match Next / back; nothing saved | medium |
 | intro_offline_layout_no_empty_band | hero behind status bar; hero scrolls with the text; bottom bar pinned | medium |
+| intro_offline_powered_by_on_every_page | 'Powered by Mifos Initiative' on every page at every width, fixed | high |
 | intro_offline_hero_lottie_plays_and_pauses | overlay plays while resumed; pauses in background | medium |
 | intro_offline_reduce_motion_static | reduce motion → key frame, crossfade | medium |
 | intro_offline_page_transition_shared_axis | shared-axis X; Skip, stepper and bottom bar do not move | low |

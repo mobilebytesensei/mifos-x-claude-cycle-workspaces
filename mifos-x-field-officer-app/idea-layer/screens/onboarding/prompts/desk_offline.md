@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 31db88b4fc248c68ddea521a5e13a5acc724147b0cba1ca32035b364feaa48a9
+ui_yaml_sha: bd1cb67b9c9fc6e7dea0995692a1b48842620049a806bc5b7d6391eb424638f4
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: d015dd416e1ee531b08c0bdca9b5be2713714b39203a0f18255ef45b1d10d50f
+content_hash: 1f8bcaafa692be4cf62ca502682a6c1c56f9e151a7e46e7f79521b93dfbe5969
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # onboarding — desk_offline state
 
-> Auto-generated from screens/onboarding/ui.yaml @ SHA f194a275fff56faa
+> Auto-generated from screens/onboarding/ui.yaml @ SHA 8aa46b7a1f00eac1
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -56,7 +56,7 @@ craft_rules_version: v1.5.0
 9. **text** (#permission_denied_text) — text: "Not allowed. You can turn this on later in Settings.", visible_when: conditional (the row's permission answer is Denied or DeniedPermanently) — hide unless this state's demo data shows it
 10. **text_button** (#open_settings_link) — label: "Settings", visible_when: conditional (the row's permission answer is DeniedPermanently (mobile) or) — hide unless this state's demo data shows it, on_click: { action: open_app_settings }
 11. **permission_row** (#desktop_notifications_row) — label: "Notifications", icon: "notifications", on_click: { action: request_notifications }
-12. **text** (#powered_by) — text: "Powered by Mifos", visible_at: ["expanded"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any)
+12. **text** (#powered_by) — text: "Powered by Mifos Initiative", visible_at: ["compact", "medium", "expanded"] (render EXACTLY these 3, in this order — do not rename, reword, add or drop any)
 
 ## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
 - **animation** (#onboarding_desk_offline_hero, hero) — The officer seated at the desk beside the laptop, phone in hand; the cloud bobs, sync arrows turn, a 'Synced' tick pops.

@@ -3,4 +3,4 @@
 > Composition fragment. Compose into the parent (confirm_passcode.md). DESIGN.md is the contract.
 
 ## Composition (top → bottom, continued)
-21. **progress_overlay** (#progress_overlay) — renders_states: ["signing_out"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any)
+22. **progress_overlay** (#progress_overlay) — renders_states: ["signing_out"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any)

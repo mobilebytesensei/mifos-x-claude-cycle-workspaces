@@ -147,6 +147,9 @@
 | FR-DOC-04 | View and Download work on every document | P0 | documents | loan | View opens an in-app preview (images, PDFs); Download writes the file (or opens the share sheet) and reports success only when the file exists — fixes the ported no-op download | v2 | ⏳ |
 | FR-DOC-05 | Edit, replace and delete live in a More menu; delete is confirmed | P0 | documents | loan | ⋯ menu: Edit details, Replace file, Delete; no delete icon on the card; confirmation names the document; actions are always offered online and a server refusal shows Fineract's reason (documents-only exception to NFR-PERM-01, operator decision 2026-11-28); one shared screen for clients, loans, savings and groups | v2 | ⏳ |
 | FR-DOC-06 | Several documents upload at once with per-file progress | P1 | documents | loan | "Upload documents" tile accepts multiple files; one POST per file with its own progress and success/error; list refreshes after the batch; backend type/size limits apply | v2 | ⏳ |
+| FR-BRAND-01 | Product branding comes from the app profile, never hard-coded | P0 | signin, appLock, onboarding, about | cross-cutting | **Added 2026-12-08 (white-label, operator)**: every brand slot binds to `app-profile` — logo tile = `app-profile/icons/` (any aspect ratio, fitted inside a 48dp square tile with padding, never stretched or cropped); app name = `app.yaml#store.title` (one line, ellipsis); organisation = `app.yaml#org.name` (one line, ellipsis). A partner build changes only the app profile; no screen names Mifos as the product | v2 | ⏳ |
+| FR-BRAND-02 | "Powered by Mifos Initiative" is fixed and cannot be replaced | P0 | signin, appLock, onboarding, about | cross-cutting | **Added 2026-12-08 (white-label, operator: "non replaceable; only product branding can be changed")**: a built-in credit — a constant in the app, never read from `app-profile`, not configurable, not removable by a partner build — shown as small muted text at the bottom of sign-in, the lock screen and set passcode, every onboarding page at every width (replaces the expanded-only `powered_by`), and Settings › About | v2 | ⏳ |
+| FR-BRAND-03 | The launcher name matches the in-app product name | P2 | about | cross-cutting | **Added 2026-12-08 (white-label)**: `app.yaml#app_name` (launcher, today `MifosXDroid`) and `store.title` (in-app, "Mifos X Field Officer") name the same product; a partner sets both in its profile | v2 | ⏳ |
 
 ---
 
@@ -230,6 +233,7 @@
 | NFR-ONB-01 | Nothing is collected before consent, and onboarding is fully accessible | Privacy / Accessibility | 0 Analytics/Crashlytics collection enabled on a prod build until the officer turns a switch on and taps Get started; every page announced, every switch and control labelled; all copy localizable | Prod-build device run with both OFF + TalkBack/VoiceOver pass | P0 | — |
 | NFR-PERM-01 | Every gated card and action follows the user's Fineract permissions: has(X) = X, or ALL_FUNCTIONS, or ALL_FUNCTIONS_READ for READ_*, or CHECKER_SUPER_USER for *_CHECKER, or REPORTING_SUPER_USER for report reads; absent (never disabled) without it, and no request is made | Security / UX | 0 user-visible 403s from gated affordances | Unit tests per special code + device run with a restricted role | P0 | — |
 | NFR-LOCK-01 | A locked app reveals nothing about clients or accounts (added 2026-12-08, D3 MIFOSAC-859) | Privacy / Security | 0 client or account data on the lock screen; app content hidden in the app switcher / recent-apps preview (iOS blurred cover, Android FLAG_SECURE window); screenshots blocked on Android sensitive screens; the passcode is stored only as a hash on the device | Device run: lock, open the app switcher, try a screenshot on Android; inspect local storage | P0 | — |
+| NFR-BRAND-01 | Branded screens hold any partner's branding (added 2026-12-08, white-label) | White-label | sign-in, lock, set passcode, onboarding and About render correctly with the Mifos profile AND a test partner profile (Banco Arin: a long organisation name, a wide wordmark logo) — nothing overlaps, stretches or wraps past one line; the Mifos credit is present on both | Stitch frames + previews for both profiles; device run with the partner profile | P0 | — |
 
 ---
 
@@ -237,11 +241,11 @@
 
 | Type | Total | Implemented | Coverage |
 |------|:-----:|:-----------:|:--------:|
-| FR | 79 | 21 | 27% |
+| FR | 82 | 21 | 26% |
 | SFR | 30 | 23 | 77% |
 | DR | 8 | 7 | 88% |
 | IR | 5 | 5 | 100% |
-| NFR | 10 | 0 | 0% |
+| NFR | 11 | 0 | 0% |
 
 ---
 

@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 31db88b4fc248c68ddea521a5e13a5acc724147b0cba1ca32035b364feaa48a9
+ui_yaml_sha: bd1cb67b9c9fc6e7dea0995692a1b48842620049a806bc5b7d6391eb424638f4
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: e28293c3a285cbe5659df55b0f474c8fbf1f4ce5e4c06592a85554925d232811
+content_hash: 228745062d97a14de0f47c0e431f732409ab3d190b6640209d72144b6dfe7607
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # onboarding — desk_approve state
 
-> Auto-generated from screens/onboarding/ui.yaml @ SHA cb6fd1eff44f83a6
+> Auto-generated from screens/onboarding/ui.yaml @ SHA 5041efada91831bc
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -53,7 +53,7 @@ craft_rules_version: v1.5.0
 6. **text** (#intro_body)
 7. **text_button** (#back) — label: "Back", visible_at: ["expanded"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any), on_click: { action: previous_page }
 8. **button** (#next) — on_click: { action: next_page }
-9. **text** (#powered_by) — text: "Powered by Mifos", visible_at: ["expanded"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any)
+9. **text** (#powered_by) — text: "Powered by Mifos Initiative", visible_at: ["compact", "medium", "expanded"] (render EXACTLY these 3, in this order — do not rename, reword, add or drop any)
 
 ## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
 - **animation** (#onboarding_desk_approve_hero, hero) — The supervisor at a laptop with an approval list; check marks tick in row by row as the officer hands over a file.

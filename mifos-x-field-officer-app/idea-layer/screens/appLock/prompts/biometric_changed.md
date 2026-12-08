@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 412ff1308703589f23e76dcf3d43a86ae1f59ad6b757b565b60c8749eb5f20b6
+ui_yaml_sha: bf3bdcc62794f1897a45c6e9b91829fe256731ecf4975971160bc49c760956de
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: 1998783b2f665bf1b1447c020b1f7554fd0fabdae3450bc331e17a9eba681ff3
+content_hash: 4b648608e6951068b82f65abd9ffbef6668c79ace3d3457add52f61f87b90600
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # appLock — biometric_changed state
 
-> Auto-generated from screens/appLock/ui.yaml @ SHA 22a3737486495e1b
+> Auto-generated from screens/appLock/ui.yaml @ SHA 01219d1396b60000
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 > Composition split across section files (Stitch composes them by name).

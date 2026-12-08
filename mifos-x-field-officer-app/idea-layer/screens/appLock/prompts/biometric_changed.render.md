@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 412ff1308703589f23e76dcf3d43a86ae1f59ad6b757b565b60c8749eb5f20b6
+ui_yaml_sha: bf3bdcc62794f1897a45c6e9b91829fe256731ecf4975971160bc49c760956de
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: c6a33ac6a4b85ff5b1e2ff5e34745e582a0f76bc24622a92d25bcabbe7a84349
+content_hash: e509f8c088bf2ec1e52de540c021932bf85ebd39331f7a13c81b2deae48bf79a
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # appLock — biometric_changed state
 
-> Auto-generated from screens/appLock/ui.yaml @ SHA 22a3737486495e1b
+> Auto-generated from screens/appLock/ui.yaml @ SHA 01219d1396b60000
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -52,27 +52,28 @@ craft_rules_version: v1.5.0
 
 ## Composition (top → bottom)
 1. **image** (#brand_band) — description: "logo + ' · ' from app-profile/app.yaml, illustration at the end (compact band / medium banner / expanded start pane)"
-2. **avatar** (#avatar)
-3. **text** (#welcome_title) — title: "Welcome back, %1$s"
-4. **text** (#account_line) — value: "%1$s · %2$s"
-5. **button** (#unlock_button) — label: "Unlock with %1$s", on_click: { action: unlock_biometric }
-6. **text_button** (#use_passcode_button) — label: "Use passcode instead", on_click: { action: show_passcode }
-7. **link** (#switch_account_link) — label: "Not %1$s? Sign in with another account", on_click: { action: switch_account, target: signin }
-8. **text** (#passcode_title) — title: "Create a passcode"
-9. **text** (#passcode_message) — value: "You'll use it to unlock the app on this device."
-10. **indicator** (#passcode_dots) — description: "4 dots, filled per digit; shake + clear on mismatch or a wrong passcode; contentDescription announces ' of 4 entered', never the digits"
-11. **keypad** (#number_pad) — on_click: { action: passcode_key }
-12. **text_button** (#forgot_passcode_link) — label: "Forgot passcode?", on_click: { action: forgot_passcode, target: signin }
-13. **text** (#biometric_offer_title) — title: "Unlock with %1$s?"
-14. **text** (#biometric_offer_body) — value: "Faster than typing your passcode. The passcode still works, and you can turn this off in Settings."
-15. **button** (#turn_on_biometric_button) — label: "Turn on", on_click: { action: enable_biometric, target: home }
-16. **text_button** (#not_now_button) — label: "Not now", on_click: { action: skip_biometric, target: home }
-17. **inline_banner** (#biometric_changed_notice) — value: "Your device's fingerprint or face settings changed. Enter your passcode to continue."
-18. **radio_list** (#autolock_list) — items: [Immediately, After 5 seconds, After 30 seconds, After 1 minute, After 5 minutes] (render EXACTLY these, in this order — do not rename, add, or drop any)
-19. **text** (#policy_note) — value: "Your organization sets the longest time allowed, so longer options aren't available."
-20. **switch** (#biometric_switch) — label: "Unlock with fingerprint or face"
-21. **list_item** (#change_passcode_row) — label: "Change passcode", on_click: { action: change_passcode }
-22. **progress_overlay** (#progress_overlay) — renders_states: ["signing_out"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any)
+2. **text** (#powered_by) — text: "Powered by Mifos Initiative"
+3. **avatar** (#avatar)
+4. **text** (#welcome_title) — title: "Welcome back, %1$s"
+5. **text** (#account_line) — value: "%1$s · %2$s"
+6. **button** (#unlock_button) — label: "Unlock with %1$s", on_click: { action: unlock_biometric }
+7. **text_button** (#use_passcode_button) — label: "Use passcode instead", on_click: { action: show_passcode }
+8. **link** (#switch_account_link) — label: "Not %1$s? Sign in with another account", on_click: { action: switch_account, target: signin }
+9. **text** (#passcode_title) — title: "Create a passcode"
+10. **text** (#passcode_message) — value: "You'll use it to unlock the app on this device."
+11. **indicator** (#passcode_dots) — description: "4 dots, filled per digit; shake + clear on mismatch or a wrong passcode; contentDescription announces ' of 4 entered', never the digits"
+12. **keypad** (#number_pad) — on_click: { action: passcode_key }
+13. **text_button** (#forgot_passcode_link) — label: "Forgot passcode?", on_click: { action: forgot_passcode, target: signin }
+14. **text** (#biometric_offer_title) — title: "Unlock with %1$s?"
+15. **text** (#biometric_offer_body) — value: "Faster than typing your passcode. The passcode still works, and you can turn this off in Settings."
+16. **button** (#turn_on_biometric_button) — label: "Turn on", on_click: { action: enable_biometric, target: home }
+17. **text_button** (#not_now_button) — label: "Not now", on_click: { action: skip_biometric, target: home }
+18. **inline_banner** (#biometric_changed_notice) — value: "Your device's fingerprint or face settings changed. Enter your passcode to continue."
+19. **radio_list** (#autolock_list) — items: [Immediately, After 5 seconds, After 30 seconds, After 1 minute, After 5 minutes] (render EXACTLY these, in this order — do not rename, add, or drop any)
+20. **text** (#policy_note) — value: "Your organization sets the longest time allowed, so longer options aren't available."
+21. **switch** (#biometric_switch) — label: "Unlock with fingerprint or face"
+22. **list_item** (#change_passcode_row) — label: "Change passcode", on_click: { action: change_passcode }
+23. **progress_overlay** (#progress_overlay) — renders_states: ["signing_out"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any)
 
 ## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
 - **illustration** (#applock_band_hero, hero) — The D1 field officer (indigo saree, amber border, shoulder bag) holding her phone — the same character as Sign in and Get ready; transparent background on the indigo tonal band
