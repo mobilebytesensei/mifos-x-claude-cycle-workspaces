@@ -1,5 +1,6 @@
 # signin — flow contract. IMPORTED from source 2026-10-02; RECONCILED against the shipped v2
-# 2026-10-05.
+# 2026-10-05. RE-ENRICHED 2026-12-08 after D3 (MIFOSAC-859): the biometric / offline-passcode unlock moved to
+# appLock, so its transitions are gone from here and UserLocked no longer lands on sign-in.
 #
 # Transitions are READ from SignInViewModel.kt's state writes and the bindings in
 # AuthNavigation.kt / RootNavScreen.kt. The v1 lineage of each transition is retained inline.
@@ -8,8 +9,6 @@ schema_version: "3.1"
 feature: signin
 
 # ──────────────── INBOUND ────────────────
-# Three distinct root states all land here. That is not redundancy: the app has no unlock screen,
-# so UserLocked resolves to sign-in too.
 inbound_routes:
   - from: rootNav
     when: "RootNavState.Auth"
@@ -24,25 +23,20 @@ inbound_routes:
       /implement re-points RootNavScreen, the source still maps ShowOnboarding straight to sign-in.
     reachable: true
 
-  - from: rootNav
-    when: "RootNavState.UserLocked"
-    meaning: "authenticated but locked"
-    reachable: false
-    unreachable_since: v1
-    measured_at: '2026-10-05'
-    measured_how: >
-      Force-stop + relaunch with a stored session on OnePlus CPH2423: `RootNavViewModel` resolved to
-      `UserUnlocked` and the app landed on home, never here.
-    why: >
-      The original's passcode UI is an Android-only library with no multiplatform form, so the port
-      routes this state to sign-in rather than shipping a stub — but nothing currently PRODUCES the
-      state. This is the single reason `biometric_ready` cannot be exercised on a device; see
-      docs.yaml#pending_device_verify.
+  - from: appLock
+    when: "Not {name}? · Forgot passcode? · 5th wrong passcode (signing_out → RootNavState.Auth)"
+    meaning: >
+      the officer is signed out on this device; encrypted offline data and unsynced changes are kept. After 5 wrong
+      passcodes the form shows signed_out_notice.
+    reachable: true
+    replaces: >
+      the 2026-10-05 `RootNavState.UserLocked → signin` route (never reachable on a device). UserLocked now resolves
+      to appLock (LockScreenRoute(mode = unlock)), which is the lock surface this screen never had.
 
 entry_points:
   - route: SignInRoute
-    params: {}
-    note: "renamed from LoginRoute in the v2 port"
+    params: { reason: "none | app_lock_attempts" }
+    note: "renamed from LoginRoute in the v2 port; `reason` drives signed_out_notice"
 
 # ──────────────── TRANSITIONS ────────────────
 transitions:
@@ -61,7 +55,7 @@ transitions:
   # 2026-11-05 /idea-plan-add enhance signin — the consent line's two spans open IN-APP (screen-level
   # onOpenTerms / onOpenPrivacyPolicy → LocalUrlLauncher.launchInApp; no ViewModel action, no state change).
   - id: open_terms
-    from: [empty, biometric_ready, submitting, validation_error, transport_error, offline, locked_out, success]
+    from: [empty, submitting, validation_error, transport_error, offline, locked_out, success]
     trigger: "consent_text › 'Terms & Conditions' span"
     to_external: 'AppOrgLinks["terms"]'
     open_mode: in_app
@@ -69,7 +63,7 @@ transitions:
     note: "https://mifos-products.pages.dev/mobile/field-officer/terms/ in Custom Tabs / SFSafariViewController; closing it returns to sign-in with both fields unchanged"
 
   - id: open_privacy_policy
-    from: [empty, biometric_ready, submitting, validation_error, transport_error, offline, locked_out, success]
+    from: [empty, submitting, validation_error, transport_error, offline, locked_out, success]
     trigger: "consent_text › 'Privacy Policy' span"
     to_external: "AppPrivacyConfig.PRIVACY_POLICY_URL"
     open_mode: in_app
@@ -134,12 +128,9 @@ transitions:
     side_effects:
       - "error := SignInError.LockedOut (replaces whatever error caused the fifth failure)"
       - "login_button disabled"
-      - "biometric_action withdrawn"
     note: >
       The button is DISABLED, never hidden — removing the control would shift the layout under the
-      user's thumb at the exact moment they are being told to stop. Biometrics is withdrawn because
-      the throttle is on SIGNING IN, not on one credential path; leaving it live would let the same
-      person who just failed five password attempts bypass the pause. Device-verified 2026-10-05.
+      user's thumb at the exact moment they are being told to stop. Device-verified 2026-10-05.
 
   - id: unlock_expires
     from: locked_out
@@ -153,63 +144,6 @@ transitions:
       `SecureWiper` at 10 attempts. Recorded rather than hidden — see
       data-flow.yaml#not_written.failed_attempt_count.
 
-  - id: offer_biometric
-    from: empty
-    trigger: "a stored session exists AND BiometricAuthenticator.isAvailable()"
-    to: biometric_ready
-    status: new_in_v2
-    network: false
-    reachable_on_device: false
-    note: >
-      Both halves of the guard matter: offering it with no stored credential dead-ends, and offering
-      it on hardware without enrolment is a button that cannot work. Currently unreachable because
-      nothing produces `RootNavState.UserLocked` — see inbound_routes.
-
-  - id: biometric_success
-    from: biometric_ready
-    trigger: "BiometricResult.Success"
-    to: success
-    status: new_in_v2
-    network: false
-    side_effects:
-      - "re-affirm isAuthenticated on the ALREADY-STORED user (which also sets isUnlocked)"
-      - "reset failedAttempts"
-      - "emit LoggedIn"
-    note: "no credential is minted — see api.yaml#local_only_capabilities.biometric-unlock"
-
-  - id: biometric_cancelled
-    from: biometric_ready
-    trigger: "BiometricResult.Cancelled"
-    to: biometric_ready
-    status: new_in_v2
-    counts_toward_lockout: false
-    note: >
-      A cancel is a CHOICE, not a failure. No error is surfaced and the counter is untouched —
-      punishing a user for changing their mind would be the wrong read of the signal.
-
-  - id: biometric_failed
-    from: biometric_ready
-    trigger: "BiometricResult.Failure"
-    to: biometric_ready
-    status: new_in_v2
-    counts_toward_lockout: false
-    surfaces: "SignInError.BiometricFailed via snackbar"
-    note: >
-      Falls back to the credential form rather than dead-ending: a field officer may hand the device
-      to a colleague whose biometrics are not enrolled on it. Not counted toward lockout because a
-      non-matching finger is not a wrong password.
-
-  - id: biometric_unavailable
-    from: biometric_ready
-    trigger: "BiometricResult.Unavailable"
-    to: empty
-    status: new_in_v2
-    side_effects:
-      - "biometricAvailable := false — the affordance is RETRACTED"
-    note: >
-      Hardware or enrolment went away since composition. Retracting the control is better than
-      leaving one that cannot work.
-
   - id: authenticated
     from: submitting
     trigger: "200 AND authenticated == true"
@@ -221,7 +155,7 @@ transitions:
       - "reset failedAttempts to 0 (new in v2)"
     note: >
       isUnlocked matters: sign-out sets it false, and RootNavViewModel sends an
-      authenticated-but-locked user back to sign-in. Without setting it the first sign-in AFTER a
+      authenticated-but-locked user to the app lock. Without setting it the first sign-in AFTER a
       sign-out bounced straight back — observed on device as AuthenticatedGraphRoute → LoginRoute
       52 ms apart, with a successful 200 in the log.
 
@@ -240,20 +174,54 @@ transitions:
       it is not a simplification of something that worked.
     device_verified: '2026-10-05'
 
+  # ──── D2 2026-12-08 (MIFOSAC-858, FR-SIGN-03/04) ────
+  - id: first_sign_in_continues
+    from: success
+    trigger: "LoggedIn event AND no previous sign-in on this device"
+    to_screen: offlineSync
+    params: { mode: first_run }
+    note: "Get ready for offline (FR-OFF-09) → appLock set passcode → home. Later sign-ins keep route_onward."
+
+  - id: enter_offline
+    from: [empty]
+    trigger: "connectivity lost (no stored session — a signed-in officer sees appLock, never this screen)"
+    to: offline
+  - id: back_online
+    from: [offline]
+    trigger: "connectivity restored"
+    to: empty
+
+  - id: signed_out_from_app_lock
+    from: entry
+    trigger: "SignInRoute(reason = app_lock_attempts)"
+    to: empty
+    side_effects: ["signed_out_notice shown until the next submit"]
+    note: "D3 2026-12-08 (FR-LOCK-04) — fields are empty; the officer signs in again and then sets a new passcode"
+
+  - id: try_as_role_prefill
+    from: any
+    trigger: "returning from serverConfig with { instance, demo username, demo password }"
+    to: empty
+    side_effects: ["fields filled with the published demo sign-in", "Server link shows the chosen tenant"]
+
 # ──────────────── EXIT ────────────────
 exits:
   - to: home
-    when: "authenticated and unlocked"
+    when: "authenticated and unlocked (not the first sign-in on this device)"
+  - to: offlineSync
+    when: "first sign-in on this device — Get ready for offline (then appLock set passcode)"
   - to: serverConfig
-    when: "instance_chip tapped — from any state"
+    when: "Server link (instance_chip) tapped — from any state"
 
 # The audit nav graph reads `outbound_routes` (not `exits`) when checking inbound/outbound symmetry;
 # mirror the exits so home + serverConfig's `inbound_routes: from: signin` have their echo.
 outbound_routes:
   - to: home
     when: "authenticated and unlocked"
+  - to: offlineSync
+    when: "first sign-in on this device"
   - to: serverConfig
-    when: "instance_chip tapped — from any state"
+    when: "Server link (instance_chip) tapped — from any state"
 
 # ──────────────── RETRY ────────────────
 retry:

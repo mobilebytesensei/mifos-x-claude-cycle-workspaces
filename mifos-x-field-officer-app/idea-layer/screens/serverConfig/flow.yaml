@@ -1,89 +1,135 @@
-# serverConfig — flow contract. IMPORTED from source 2026-10-02.
+# serverConfig — flow contract. IMPORTED from source 2026-10-02 (single form).
+# ENRICHED 2026-12-08 for D2a (MIFOSAC-877): list of demo instances + own servers, add/edit/test/save/delete,
+# Try as {role}, and safe switching while signed in.
 
 schema_version: "3.1"
 feature: serverConfig
 
 # ──────────────── INBOUND ────────────────
-# Two live entry points, and they are on DIFFERENT graphs. That is the structural fact worth
-# recording: this screen must be reachable while signed OUT, so it cannot live on the authenticated
-# graph where the rest of settings sits.
+# Reachable signed OUT (root graph) and signed IN (authenticated graph) — the same screen.
 inbound_routes:
   - from: signin
-    when: "server_config_cta tapped"
+    when: "server_link tapped (\"Server · {tenant}\")"
     graph: root
-    note: "the pre-authentication path"
-  - from: rootNav
-    when: "RootNavScreen updateServerConfig binding"
+  - from: onboarding
+    when: "connect_instance_link tapped on the privacy page"
     graph: root
   - from: settings
-    when: "settings list item"
+    when: "Server row tapped"
     graph: authenticated
-    status: not_yet_ported
-    note: "arrives with the rest of settings in S7"
+  - from: profile
+    when: "Server settings tapped on the live-session card"
+    graph: authenticated
 
 entry_points:
   - route: ServerConfigRoute
-    params: {}
+    params: { origin: "signin | onboarding | settings | profile" }
 
 # ──────────────── TRANSITIONS ────────────────
 transitions:
-  - id: edit_field
-    from: editing
-    trigger: "any Update{Protocol,EndPoint,ApiPath,Port,Tenant} event"
-    to: editing
-    side_effects: ["re-validate that field"]
-    note: "validation is per keystroke in BOTH original and port"
+  - id: load
+    from: loading
+    trigger: "screen opened"
+    to: [content, empty_own, offline, error]
+    side_effects: ["read current_config", "stream own_servers", "ServerInstancesStore.stream(refresh = online)"]
 
-  - id: field_fails
-    from: editing
-    trigger: "a rule returns Invalid"
-    to: field_invalid
+  - id: go_offline
+    from: [content, empty_own]
+    trigger: "connectivity lost"
+    to: offline
+  - id: back_online
+    from: offline
+    trigger: "connectivity restored"
+    to: [content, empty_own]
+    side_effects: ["refresh the demo list"]
 
-  - id: restore_defaults
-    from: [editing, field_invalid]
-    trigger: "use_defaults tapped"
-    to: editing
-    side_effects: ["state := ServerConfig.DEFAULT", "re-validate all five"]
-    note: "clears every field error, because DEFAULT is valid by construction"
+  - id: try_as_role
+    from: content
+    trigger: "try_as_role_chip tapped"
+    to_screen: signin
+    side_effects: ["pass { instance, demo username, demo password } to sign-in; nothing persisted yet"]
 
-  - id: restore_localhost
-    from: [editing, field_invalid]
-    trigger: "use_localhost tapped"
-    to: editing
-    side_effects: ["state := ServerConfig.LOCALHOST"]
-    status: added_in_port
+  - id: use_server_signed_out
+    from: [content, empty_own]
+    trigger: "use_server_button / own_server_row tapped while signed out"
+    to: content
+    side_effects: ["updateServerConfig(chosen)", "in_use_card updates", "snackbar 'Now using {name}'"]
 
-  - id: submit_invalid
-    from: field_invalid
-    trigger: "save tapped"
-    to: field_invalid
-    side_effects: ["re-publish failures so an untouched field still shows why"]
-    note: >
-      The ORIGINAL had no such guard — UpdateServerConfig dispatched regardless and wrote whatever
-      was in the fields. This transition is the port's addition.
+  - id: use_server_signed_in
+    from: [content, empty_own]
+    trigger: "use_server_button / own_server_row tapped while signed in"
+    to: [switch_confirm, switch_blocked]
+    guard: "pending_changes == 0 → switch_confirm, else switch_blocked"
 
-  - id: submit_valid
-    from: editing
-    trigger: "save tapped with all five valid"
-    to: saved
-    side_effects: ["persist to preferences"]
+  - id: confirm_switch
+    from: switch_confirm
+    trigger: "confirm_switch_button tapped"
+    to_screen: signin
+    side_effects: ["logOut()", "updateServerConfig(chosen)"]
 
-  - id: confirm_and_leave
-    from: saved
-    trigger: "snackbar shown"
-    to_screen: back
-    note: "the original popped back with no confirmation; a save and a dismissal were indistinguishable"
+  - id: blocked_to_sync
+    from: switch_blocked
+    trigger: "open_sync_drafts_button tapped"
+    to_screen: syncAndDrafts
+
+  - id: open_add
+    from: [content, empty_own, error]
+    trigger: "add_server_button tapped"
+    to: add_form
+  - id: open_edit
+    from: content
+    trigger: "edit_server menu item"
+    to: add_form
+    side_effects: ["prefill from the saved row"]
+
+  - id: test
+    from: [add_form, test_failed]
+    trigger: "test_connection_button tapped (online, fields valid)"
+    to: [test_passed, test_failed]
+    side_effects: ["ServerProbe.test(address, tenant)"]
+
+  - id: edit_after_test
+    from: [test_passed, test_failed]
+    trigger: "any field changed"
+    to: add_form
+    side_effects: ["Save disabled again — a pass covers exactly the tested values"]
+
+  - id: save
+    from: test_passed
+    trigger: "save_server_button tapped"
+    to: content
+    side_effects: ["saveOwnServer(row) — no password", "sheet closes", "row appears under Your servers"]
+
+  - id: delete
+    from: content
+    trigger: "confirm_delete in the delete dialog"
+    to: [content, empty_own]
+    guard: "not the server in use while signed in"
+    side_effects: ["deleteOwnServer(id)"]
+
+  - id: retry
+    from: error
+    trigger: "retry_button tapped"
+    to: loading
+
+  - id: dismiss
+    from: [add_form, test_passed, test_failed, switch_confirm, switch_blocked]
+    trigger: "cancel_button / scrim / system back"
+    to: content
 
 # ──────────────── EXIT ────────────────
 exits:
   - to: signin
-    when: "back pressed, or save completed from the pre-auth entry"
+    when: "back from the root-graph entry; after Try as {role}; after confirm_switch"
+  - to: onboarding
+    when: "back from the onboarding privacy entry (switches unchanged)"
   - to: settings
-    when: "back pressed from the authenticated entry"
-    status: not_yet_ported
+    when: "back from the authenticated entry"
+  - to: profile
+    when: "back from the profile entry"
+  - to: syncAndDrafts
+    when: "switch blocked by waiting changes"
 
-# ──────────────── FLOW-LEVEL CAVEAT ────────────────
 caveat: >
-  Saving succeeds and changes nothing on the wire. The HTTP access point is a build-time constant,
-  so this flow currently terminates in a persisted preference no request reads. See
-  api.yaml#configures — it is recorded at flow level too because the flow LOOKS complete and is not.
+  Until the runtime access-point provider lands (ui.yaml#known_gaps.config-does-not-reach-the-client), choosing a
+  server persists a preference the HTTP client does not read. The D2a build (MIFOSAC-831) must land that first.

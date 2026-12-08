@@ -1,7 +1,7 @@
 # Release 1 screen design: one feature at a time
 
 **Date:** 2026-12-07 · **Epic:** MIFOSAC-824 · **Replaces:** the single design story MIFOSAC-830 and the spec story
-MIFOSAC-807, which become umbrellas · **Status:** tickets created 7 Dec (MIFOSAC-857…876), D2a added 8 Dec (MIFOSAC-877); design direction final (MIFOSAC-803)
+MIFOSAC-807, which become umbrellas · **Status:** tickets created 7 Dec (MIFOSAC-857…876), D2a added 8 Dec (MIFOSAC-877); design direction final (MIFOSAC-803); D1 merged, D2 / D2a / D3 approved 8 Dec (tickets close when merged); next: D4
 
 ## Decisions this plan builds on
 
@@ -45,9 +45,9 @@ Designs must be approved before the build week that needs them. The build weeks 
 | # | Jira | Feature | Build story | Approve by | Hours |
 |---|---|---|---|---|---:|
 | D1 | [MIFOSAC-857](https://mifosforge.jira.com/browse/MIFOSAC-857) | Onboarding, per platform ✅ approved and merged 7 Dec (#2715) | 831 | 8 Dec | 2 |
-| D2 | [MIFOSAC-858](https://mifosforge.jira.com/browse/MIFOSAC-858) | Sign-in, server and first-run download | 831 | 9 Dec | 3 |
-| D2a | [MIFOSAC-877](https://mifosforge.jira.com/browse/MIFOSAC-877) | Server configuration: demo instances and your own servers | 831 | 9 Dec | 2 |
-| D3 | [MIFOSAC-859](https://mifosforge.jira.com/browse/MIFOSAC-859) | App lock: passcode, fingerprint / face unlock, auto-lock | 728, 730, 433 | 9 Dec | 2 |
+| D2 | [MIFOSAC-858](https://mifosforge.jira.com/browse/MIFOSAC-858) | Sign-in, server and first-run download ✅ approved 8 Dec (variant C) | 831 | 9 Dec | 3 |
+| D2a | [MIFOSAC-877](https://mifosforge.jira.com/browse/MIFOSAC-877) | Server configuration: your own servers, then demo instances ✅ approved 8 Dec | 831 | 9 Dec | 2 |
+| D3 | [MIFOSAC-859](https://mifosforge.jira.com/browse/MIFOSAC-859) | App lock: passcode, fingerprint / face unlock, auto-lock ✅ approved 8 Dec | 728, 730, 433 | 9 Dec | 2 |
 | D4 | [MIFOSAC-860](https://mifosforge.jira.com/browse/MIFOSAC-860) | App shell and Home (finalise all roles, tablet, avatar menu) | 831 | 9 Dec | 2 |
 | D5 | [MIFOSAC-861](https://mifosforge.jira.com/browse/MIFOSAC-861) | Global search | 831 | 10 Dec | 2 |
 | D6 | [MIFOSAC-862](https://mifosforge.jira.com/browse/MIFOSAC-862) | Sync & offline panel | 831 | 10 Dec | 2 |
@@ -162,9 +162,22 @@ D2a (2h) was split out of D2 on 8 Dec, so server configuration gets its own cont
 ### D2 · [MIFOSAC-858] Sign-in, server and first-run download
 - **Screens:** Sign in · First-run "Get ready for offline". (Choosing or adding a server is D2a; the passcode and
   biometric setup that follows is D3.)
+- **Design direction (8 Dec):** three variants generated in the Home/Collect visual language (A Card · B Route ·
+  C List); the operator chose **C** — left-aligned logo tile, "Sign in", "Mifos X Field Officer · Mifos Initiative",
+  filled pill fields, the Sign in pill, and a "Server" section with one Home-style list row. The app name,
+  organization and logo come from `app-profile/app.yaml` (`store.title`, `org.name`, `icons/`), not from server
+  branding.
+- **Returning officer → Unlock, never sign-in (8 Dec, operator):** with a stored session the app always opens a clean
+  Unlock screen — avatar, "Welcome back, {name}", ONE platform-native unlock (Android fingerprint/face · iOS Face ID
+  / Touch ID · macOS Touch ID · Windows Hello · web passkey), "Use passcode instead", and "Not {name}? Sign in with
+  another account" as the only way back to the form. That screen is D3's lock screen (MIFOSAC-859), designed now;
+  sign-in's `biometric_ready` and `offline_passcode` states move there. Sign-in keeps: empty, signing in, field
+  error, rejected, locked, offline (first sign-in).
 - **Content:**
-  - Sign in shows the institution's logo and name (from branding), plus username and password.
-  - "Server" is a small text link showing the current tenant. It opens the D2a server screen.
+  - Sign in shows the app icon tile, "Sign in" and "{app name} · {organization}" from `app-profile/app.yaml`
+    (variant C; no server branding is read), plus username and password.
+  - "Server" is a section with one list row: the tenant over the host, with a chevron. It opens the D2a server
+    screen.
   - The first run downloads the officer's offices, clients, today's meetings, products and their permissions, with
     a progress bar and the size.
 - **Shown only with:** everyone.
@@ -179,11 +192,13 @@ D2a (2h) was split out of D2 on 8 Dec, so server configuration gets its own cont
   instances (with demo sign-ins per role) but keeps only one current server; there is no saved list of your own.
 - **Screens:** Servers (the list) · Add or edit server · Demo sign-ins for an instance · Switch server confirmation.
 - **Content:**
-  - Two sections:
-    - **Demo instances:** the published list, kept on the device so it works offline. Each row shows the name,
-      host, tenant, a *Demo* badge and the roles you can try.
-    - **Your servers:** the ones added on this device.
+  - Two sections, **your own servers first** (review, 8 Dec): demo instances are secondary.
+    - **Your servers:** the ones added on this device, directly under *In use*, followed by *Add server*.
+    - **Try a demo:** the published list, kept on the device so it works offline, in a quieter style below *Add
+      server*. Collapsed to one row ("Try a demo · 2 instances") while the officer has servers of their own;
+      expanded only when they have none. Each row shows the name, host, tenant and the roles you can try.
   - The server in use is marked *In use*, with the signed-in user's name.
+  - Loading uses the Mifos Lottie loader, not skeleton rows.
   - **Add server:** name, server URL (https by default), tenant ID. Port and API path sit under *Advanced* with the
     usual defaults. *Test connection* checks that the server answers as Mifos X and the tenant exists before Save
     is enabled.
@@ -255,6 +270,37 @@ D2a (2h) was split out of D2 on 8 Dec, so server configuration gets its own cont
 - **States:** no meetings today · nothing needs attention (a short positive line, not an empty box) · first sync
   still running.
 - **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-812 · **Week:** fo-1.0-w1 · **Estimate:** 2h
+- **Content proposal (8 Dec, for review):** what exists and what D4 adds. The two existing Stitch frames ("Home",
+  "Supervisor Home") are kept as they are; D4 designs the rest around them.
+  - **Field officer Home (exists, unchanged):** search bar with the sync icon and avatar inside · "Tue 6 Dec ·
+    3 meetings · ₹1,24,500 due" · *Next stop* card (centre, time, distance, amount due, clients; Start collection ·
+    Directions) · *Your actions*: up to 8 permitted round actions + *More* (opens All actions) · *Needs attention*:
+    overdue follow-ups, repayments due today, documents missing · *Waiting for approval*: items I submitted, with
+    who acts next · recent clients · *Your reports*, each marked "Works offline" or "Needs network". Navigation:
+    Home · Clients · Collect · Inbox · Reports, extended *Create* FAB.
+  - **Supervisor Home (exists, unchanged):** *Needs your action* (top 3 approvals, View all 12, Approve) · supervisor
+    actions (approve loans, activate clients, disburse, branch reports, transfer clients) · branch numbers
+    (collected %, PAR30, officers in the field) · branch reports. Navigation: Home · Clients · Inbox · Reports.
+  - **Report viewer Home (new):** read-only user (READ_CLIENT + reports). *Find a client* search with recent clients,
+    then *Your reports* (up to 3 pinned, with View all). Navigation: Home · Clients · Reports. No Create button, no
+    Collect, no Inbox — hidden, never disabled.
+  - **Tablet and desktop (new):** a navigation rail with labels and the Create FAB at the top (tablet, 600–1239dp);
+    a navigation drawer at 1240dp and wider. Home flows into two columns: left *Next stop* and *Your actions*;
+    right *Needs attention*, *Waiting for approval*, recent clients and reports. Supervisor and report viewer
+    follow the same rule.
+  - **Avatar menu (new):** tapping the avatar in the search bar opens a menu headed by the officer's name and
+    "username · office · tenant": Profile · Settings · Offline & sync · Path tracking · Help · Sign out (Sign out
+    opens the existing keep-or-clear dialog). Path tracking shows only where the build has it.
+  - **States (new):**
+    - *No meetings today* — the Next stop card becomes one line: "No meetings today" with the next meeting's day
+      (permission present, no data: the module stays, rule 3).
+    - *Nothing needs attention* — Needs attention becomes one positive line: "All caught up".
+    - *First sync still running* — one slim row under the search bar: "Getting your data ready · 52 of 124 clients"
+      with a thin progress line; tapping it opens Offline sync. Modules fill in as data arrives.
+    - *Sync failed* — the one Home alert the IA allows: a single line with Retry, until resolved.
+    - *Loading* uses the Mifos Lottie; *offline* changes only the sync icon (amber), Home shows cached data.
+  - **Open question:** Home stays the six-module stack the approved frame shows (the 7 Dec "too empty" round
+    added it) rather than the earlier three-item Home. D4 keeps it unless the review says otherwise.
 
 ### D5 · [MIFOSAC-861] Global search
 - **Screens:** Search (suggestions and recent searches) · Results grouped by type · No results.

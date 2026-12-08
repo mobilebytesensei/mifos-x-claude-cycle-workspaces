@@ -1,0 +1,191 @@
+# syncAndDrafts — UI contract. IMPORTED from source by /idea-feature-import 2026-12-08 (as built).
+# Labels reference the shipped composeResources keys (label_ref → feature/settings strings.xml).
+
+schema_version: "3.1"
+screen_id: syncAndDrafts
+name: Sync & Drafts
+status: imported
+archetype: list_screen
+
+shell:
+  bottom_navigation_visible: false
+  top_app_bar_visible: true
+  fab_visible: false
+  drawer_accessible: false
+  top_app_bar:
+    title_source: screen
+    title_ref: feature_settings_sync_drafts_title     # "Sync & Drafts"
+    leading: back
+    trailing_actions: []
+
+feature_profile:
+  combo_id: local_list_actions
+  facets: [content, local, offline]
+  archetype: screen-content
+  store_archetype: OFFLINE_LOCAL_ONLY       # DraftInventory.observeAll + ConflictInbox.observePending — local outbox tables
+  recipe_ref: CORE_STORE.md
+  heal: auto
+
+# ──────────────── STATES ────────────────
+states: [loading, content, empty, discard_confirm]
+initial_state: loading
+
+state_detail:
+  - id: loading
+    components: [loading_indicator]
+    note: "before the first DraftInventory emission; source uses an M3 circular indicator (known finding)"
+  - id: content
+    components: [conflict_section, failed_section, syncing_section, drafts_section, prune_button]
+    note: "sections render only when non-empty, in this order: Sync conflicts · Failed · Syncing · Drafts; each header shows its count"
+  - id: empty
+    components: [empty_state]
+    note: "no drafts, nothing syncing or failed, and no conflicts"
+  - id: discard_confirm
+    components: [discard_dialog]
+
+visual_assets: []
+
+# ──────────────── COMPONENTS ────────────────
+components:
+  - id: back
+    type: icon_button
+    on_click:
+      action: navigate_back
+      target: settings
+      action_contract: { effect: navigate, library_refs: [], description: "Returns to the screen Sync & Drafts was opened from." }
+
+  - id: loading_indicator
+    type: progress
+    states: [loading]
+
+  - id: empty_state
+    type: empty_state
+    testTag: sync_and_drafts_screen
+    title_ref: feature_settings_sync_drafts_empty_title       # "Nothing to sync"
+    body_ref: feature_settings_sync_drafts_empty_message      # "Drafts you save offline and records waiting to sync will appear here."
+    icon: done_all
+
+  - id: conflict_section
+    type: section
+    header_ref: feature_settings_conflicts_title              # "Sync conflicts · N" (error colour)
+    repeats: conflicts
+    row: "Conflict · {entity}, the record key, then Keep server and Retry mine"
+    actions:
+      - id: keep_server
+        label_ref: feature_settings_conflicts_accept_server   # "Keep server"
+        on_click:
+          action: accept_server
+          target: content
+          action_contract:
+            effect: persist_db
+            library_refs: []
+            writes_to: "ConflictInbox.resolve(id, ACCEPT_SERVER)"
+            description: "Keeps the server's version of the record (already applied) and removes the conflict."
+      - id: retry_mine
+        label_ref: feature_settings_conflicts_retry_local     # "Retry mine"
+        on_click:
+          action: retry_local
+          target: content
+          action_contract:
+            effect: persist_db
+            library_refs: []
+            writes_to: "ConflictInbox.resolve(id, RETRY_LOCAL)"
+            description: "Re-submits the officer's own version of the record."
+
+  - id: failed_section
+    type: section
+    header_ref: feature_settings_sync_drafts_section_failed   # "Failed · N"
+    repeats: drafts_failed
+    row: draft_row
+    row_actions: [open_draft, retry_draft, discard_draft]
+
+  - id: syncing_section
+    type: section
+    header_ref: feature_settings_sync_drafts_section_syncing  # "Syncing · N"
+    repeats: drafts_retrying
+    row: draft_row
+    row_actions: [open_draft, discard_draft]
+
+  - id: drafts_section
+    type: section
+    header_ref: feature_settings_sync_drafts_section_drafts   # "Drafts · N"
+    repeats: drafts_pending
+    row: draft_row
+    row_actions: [open_draft, discard_draft]
+
+  - id: draft_row
+    type: card
+    content: "title (draftExtras title, else formKey · uniqueKey) · status chip · error message (failed) · subtitle"
+    status_chip: { PENDING: feature_settings_sync_drafts_status_pending, RETRYING: feature_settings_sync_drafts_status_retrying, FAILED: feature_settings_sync_drafts_status_failed }
+
+  - id: open_draft
+    type: text_button
+    testTag: sync_and_drafts_open
+    label_ref: feature_settings_sync_drafts_open              # "Open"
+    visible_when: "draftExtras supplies onOpen for this row"
+    on_click:
+      action: open_draft
+      target: row.extras.onOpen      # runtime binding: the form this draft came from, supplied per row
+      note: "reopens the form the draft came from — the destination is supplied per row by the fork's rememberCreateDraftExtras"
+      action_contract: { effect: navigate, library_refs: [], description: "Reopens the form this draft was saved from so it can be finished." }
+
+  - id: retry_draft
+    type: text_button
+    label_ref: feature_settings_sync_drafts_retry             # "Retry"
+    on_click:
+      action: retry_draft
+      target: content
+      action_contract:
+        effect: persist_db
+        library_refs: []
+        writes_to: "DraftInventory.retry(id)"
+        description: "Re-queues a failed draft for the next sync (Failed → Pending)."
+
+  - id: discard_draft
+    type: text_button
+    label_ref: feature_settings_sync_drafts_discard           # "Discard" (error colour)
+    on_click:
+      action: request_discard
+      target: discard_confirm
+      action_contract: { effect: transform_state, library_refs: [], description: "Asks for confirmation before deleting the draft." }
+
+  - id: discard_dialog
+    type: alert_dialog
+    states: [discard_confirm]
+    title_ref: feature_settings_sync_drafts_discard_confirm_title      # "Discard draft?"
+    body_ref: feature_settings_sync_drafts_discard_confirm_message     # "This permanently deletes the saved draft. This can't be undone."
+    actions:
+      - id: cancel_discard
+        label_ref: feature_settings_sync_drafts_discard_confirm_cancel
+        on_click:
+          action: cancel_discard
+          target: content
+          action_contract: { effect: transform_state, library_refs: [], description: "Closes the dialog; the draft stays." }
+      - id: confirm_discard
+        label_ref: feature_settings_sync_drafts_discard
+        on_click:
+          action: discard_draft
+          target: content
+          action_contract:
+            effect: delete
+            library_refs: []
+            writes_to: "DraftInventory.discard(id)"
+            description: "Permanently deletes the draft from this device."
+
+  - id: prune_button
+    type: outlined_button
+    testTag: sync_and_drafts_prune
+    label_ref: feature_settings_sync_drafts_prune             # "Prune expired"
+    states: [content]
+    on_click:
+      action: prune_expired
+      target: content
+      action_contract:
+        effect: delete
+        library_refs: []
+        writes_to: "DraftInventory.pruneExpired()"
+        description: "Deletes submitted and failed drafts older than the retention window; pending drafts are never pruned."
+
+layout:
+  phone: "one LazyColumn with 16dp padding: section headers with counts, AppCard rows, Prune expired at the end"
+  note: "no tablet-specific layout in source"
