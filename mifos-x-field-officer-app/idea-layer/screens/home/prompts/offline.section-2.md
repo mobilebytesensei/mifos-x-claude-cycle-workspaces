@@ -3,7 +3,8 @@
 > Composition fragment. Compose into the parent (offline.md). DESIGN.md is the contract.
 
 ## Composition (top → bottom, continued)
-4. **card** (#work_queue_card) — title: "Work queue", description: "2026-11-28 redesign: compact 56dp list rows (tinted rounded icon square · label · count chip · chevron), NOT tall 2-column tiles — the old tiles were mostly empty space and pushed the queue […truncated]", items: [Checker inbox tasks, Loans awaiting approval, Approved, awaiting disbursal, Clients pending activation, Pending reschedule requests, My unsynced drafts] (render EXACTLY these, in this order — do not rename, add, or drop any)
-5. **list** (#meetings_card) — title: "Meetings today"
-6. **card** (#portfolio_card) — title: "Portfolio at a glance", subtitle: "1,098 active clients · 60 active loans · MX$1,284,500 outstanding · PAR 7.5%", items: [Active clients, Active loans, Outstanding, Overdue, Loans in arrears, PAR, Savings balance, Groups, Centres] (render EXACTLY these, in this order — do not rename, add, or drop any)
-7. **action_grid** (#quick_actions) — title: "Quick actions", items: [New client (person_add), New group (groups), New centre (domain), Collection sheet (fact_check), Run reports (bar_chart), Search (search), Path Tracker (person_pin_circle)] (render EXACTLY these, in this order — do not rename, add, or drop any)
+5. **bottom_sheet** (#all_actions_sheet) — title: "All actions", description: "full-height sheet (the approved 'All actions' frame): sections Collect money · Clients · Loans · Savings · Records, each a list row with a round icon, title and one-line purpose; only permitted actions; a closing note names the actions done by the supervisor"
+6. **list** (#needs_attention) — title: "Needs attention", items: [Overdue follow-ups, Repayments due today, Documents missing] (render EXACTLY these, in this order — do not rename, add, or drop any)
+7. **list** (#waiting_for_approval) — title: "Waiting for approval", description: "items this user submitted, each with who acts next and how long it has waited; a status chip at the end (Pending amber, Activation neutral)"
+8. **avatar_row** (#recent_clients) — title: "Recent clients", description: "up to 5 circular client photos (initials fallback) with first names, from the local recently-opened list"
+9. **list** (#your_reports) — title: "Your reports", description: "up to 3 pinned reports; each row says 'Works offline' (green icon) or 'Needs network' (cloud-off icon); 'View all' only when more exist"

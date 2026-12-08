@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 73d62721f6c92cb496b0f706e89ba3457e601bc86be373a4fa13660e7478cc77
+ui_yaml_sha: f94f8881fb8313f687e1017491899ba70b71b048c11875881933daa3c359d70e
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: bc931cfa39b269b76ceeaf576cc22b15be2c35316d756529a5c9762898021cad
+content_hash: bf42d37c1dcee2ab688aae5e946dd63c5a9b5fa03be9c354746c6b21c0c0ac5d
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,36 +24,94 @@ craft_rules_version: v1.5.0
 
 # home — offline state
 
-> Auto-generated from screens/home/ui.yaml @ SHA f20213644e6249e4
+> Auto-generated from screens/home/ui.yaml @ SHA e150e9c383a5d087
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
 ↓↓↓ MOCKUP PROMPT
 
-Design the **offline** state of the **home** screen for **MifosXDroid**, a trust-first field tool for microfinance loan officers, rendering cached daily figures with amber staleness signals on a calm professional dashboard.
+> Brand: "Good morning, %1$s" — use this EXACT string for any header, app-bar, or splash title; do not invent alternate app names.
+> DO NOT invent navigation, tabs, or screens beyond the declared app-shell (Home, Clients, Centers, Groups) plus the composition below. Every nav item you render MUST come from that list.
+> Only elements that navigate or perform an action may look tappable (cursor, ripple, pressed state). DO NOT add tap affordances to decorative content — page titles, section headings, avatars, standalone icons, badges, and static labels are NOT interactive.
+> The concrete figures below are REALISTIC SAMPLE (demo) data, not fixed values — render believable content of the same KIND and MAGNITUDE (currency amounts, counts, percentages, names, timestamps). Exact reproduction is NOT required; realism and consistency ARE. Never use lorem, generic numbered placeholders, or empty content.
+> **EXCEPTION — RENDER VERBATIM, NEVER SUBSTITUTE.** The licence above does NOT apply to any of the following, which must appear EXACTLY as declared, character for character, or be omitted entirely: emergency / crisis / helpline numbers and shortcodes (e.g. 988, 741741) and the ORGANISATION NAMES attached to them · legal, consent, privacy and medical-disclaimer text · medication names and dosages · security codes, auth codes and account identifiers. For these, a plausible substitute is a FABRICATION, not realism: inventing or renaming a crisis line sends a person in danger to something that does not answer. If such a value is absent from the declared data, render the element EMPTY and leave it visibly unresolved — never fill the gap with an invented one.
+> **NO INVENTED CLAIMS OR CONTENT.** Render only what the Composition, Layout, Shell and demo data below declare. Do NOT add: rankings or superlatives ("#1", "best", "most trusted"), guarantees or percentages ("100% fit", "zero fee", "on-time guarantee"), certifications, approvals or permits, awards, testimonials or ratings, copyright lines, years or legal entity names, navigation items, footer links, sections, badges or features not listed, and product, vehicle or brand model names not given. If space remains, leave it as calm whitespace; never fill it with invented copy.
 
-Palette: background #FAFAFB, on-surface #0F172A, on-surface-variant #475569, outline-variant #CBD5E1, surface-variant #E2E8F0, primary #4338CA, on-primary #FFFFFF, primary-container #E0E7FF, on-primary-container #1F1D75, tertiary #D97706, tertiary-container #FEF3C7, on-tertiary-container #78350F, money-positive #0E7A3B, money-negative #B3261E.
+## Archetype: dashboard
 
-Shell: Bottom navigation bar (compact phone) with four destinations: Home (active, indigo #4338CA indicator), Clients, Centers, Groups; at md breakpoint the bottom bar becomes a navigation rail at the left edge and the content area widens to two cards per row; top app bar visible at all breakpoints.
+## Visual treatment (professional design brief — honor this hierarchy)
+- Lead with ONE bold summary HERO for the primary KPI — a full-width brand-gradient card (`gradient-hero-from`→`gradient-hero-to`, `on-hero` text) with the value in the display scale and a subtle sparkline; it must visually dominate.
+- Below the hero, a responsive GRID of secondary stat cards — each a `surface` tile LIFTED BY A SOFT DROP SHADOW (raised, NOT flat outline-bordered boxes), generously rounded, with a colored icon chip (`chart-1`..`chart-5`), the value large in tabular-mono, a muted caption.
+- ONLY IF the composition declares them: a compact QUICK-ACTIONS row (icon-over-label buttons in `primary-container`) and a clean RECENT-ACTIVITY list (leading status icon, primary text, trailing timestamp) in its own softly-elevated card. Never add either when the composition does not list it.
+- Hierarchy is everything: hero dominates, stat cards equal and softly elevated, generous spacing and rounding, numerics tabular-mono. App-Store fidelity — premium and polished; one focal gradient, the rest clean surfaces lifted by soft shadow.
 
-**Component 1 - Top App Bar** (64dp tall, full width): One flat row, background #FAFAFB, 1dp hairline bottom divider #CBD5E1, all items vertically centred. Start: 24dp Mifos X logo mark #4338CA, then "MifosXDroid" Outfit SemiBold 18sp #0F172A, then inline amber offline pill (8dp amber dot #D97706, label "Offline" Outfit Medium 12sp #78350F, background #FEF3C7, 6dp radius). End, evenly spaced 48dp touch targets: Search icon 24dp #475569; Notifications bell 24dp #475569 with 6dp red unread badge #B3261E; 36dp circular avatar background #E0E7FF, initials "IZ" Outfit Medium 14sp #4338CA. No settings gear in the bar.
+## Layout
+- type: scrollable_column
+- padding: default
+- alignment: start
+- responsive: the primary HERO card spans FULL WIDTH; the secondary KPI/stat cards form a COMPACT 2-COLUMN GRID (2×2 for four cards) that is INTENDED and RETAINED at phone width — this dense KPI grid IS the professional dashboard layout, so do NOT collapse the stat cards to a single column. Only genuine list/activity regions remain single-column.
+- grid-fit: a stat card whose value is a LONG amount (large currency figure like a full monetary total) MUST span the FULL grid width (both columns) so the figure never truncates, wraps awkwardly, or overflows its cell; compact KPIs (counts, short percentages, small integers) sit two-per-row. Keep every numeric value and its trailing badge fully inside its card — nothing may spill past the card edge.
 
-**Component 2 - Header** (auto height, full width, 16dp horizontal padding, 16dp top gap): Text-only greeting block on #FAFAFB. Title "Good morning, Irving" Outfit SemiBold 22sp #0F172A. Meta line Outfit Regular 13sp #475569 immediately below: "CENTRAL · Mon 26 Oct 2026 · Offline · Updated 2 h ago". Below the meta line a small tonal chip "My portfolio" Outfit Medium 12sp #4338CA on background #E0E7FF, 16dp radius. No avatar and no icons in this block.
+## Composition (top → bottom)
+1. **search_bar** (#search_bar) — description: "M3 search bar (56dp pill, surfaceContainerHigh) at the top; trailing a sync icon with a count badge, then the 32dp circular avatar (photo, else initials). No app name or logo.", on_click: { action: open_search, target: search }
+2. **header** (#greeting) — title: "Good morning, %1$s"
+3. **card** (#next_stop_card) — title: "Next stop", right_actions: [Start collection, Directions]
+4. **action_grid** (#your_actions) — title: "Your actions", description: "up to 8 round tonal icon buttons with labels, 4 per row; only permitted actions, in this order", items: [Collect (payments), Repayment (currency_rupee), Deposit (savings), New client (person_add), Loan application (request_quote), Open savings (account_balance_wallet), Add note (edit_note), Upload document (upload_file)] (render EXACTLY these, in this order — do not rename, add, or drop any)
+5. **bottom_sheet** (#all_actions_sheet) — title: "All actions", description: "full-height sheet (the approved 'All actions' frame): sections Collect money · Clients · Loans · Savings · Records, each a list row with a round icon, title and one-line purpose; only permitted actions; a closing note names the actions done by the supervisor"
+6. **list** (#needs_attention) — title: "Needs attention", items: [Overdue follow-ups, Repayments due today, Documents missing] (render EXACTLY these, in this order — do not rename, add, or drop any)
+7. **list** (#waiting_for_approval) — title: "Waiting for approval", description: "items this user submitted, each with who acts next and how long it has waited; a status chip at the end (Pending amber, Activation neutral)"
+8. **avatar_row** (#recent_clients) — title: "Recent clients", description: "up to 5 circular client photos (initials fallback) with first names, from the local recently-opened list"
+9. **list** (#your_reports) — title: "Your reports", description: "up to 3 pinned reports; each row says 'Works offline' (green icon) or 'Needs network' (cloud-off icon); 'View all' only when more exist"
+10. **extended_fab** (#create_fab) — label: "Create", icon: "add", on_click: { action: open_create, target: all_actions_sheet }
+11. **navigation** (#nav_bar) — description: "role-derived sections from `navigation` — bar (compact), rail with labels + Create FAB (medium), permanent drawer with app-profile brand header (expanded)"
 
-**Component 3 - Card** (full width minus 32dp insets, 12dp radius, 1dp outline #CBD5E1): Today's collections card, flat surface #FAFAFB. Header ONE row, same baseline: "Today's collections" Outfit SemiBold 15sp #0F172A at start, "Cached" Outfit Regular 11sp #475569 muted label at center, "Open collection sheet" Outfit Medium 13sp #4338CA text action at end. Body: 2-column Grid (2 rows x 2 columns), each cell 72dp tall, hairline cell dividers #CBD5E1. (1) caption "Clients due today" Outfit Regular 12sp #475569, value "14" Outfit Bold 24sp #0F172A. (2) caption "Due today", value "MX$18,450" Outfit Bold 24sp #0F172A emphasised. (3) caption "Collected", value "MX$6,200" Outfit Bold 20sp #0E7A3B. (4) caption "Overdue clients", value "3" Outfit Bold 20sp #B3261E.
+## State-specific behavior
+- Error state: render ONLY the components in the composition below. It declares NO illustration — do not add one. It declares NO Retry action — do not add a Retry button or any action the composition does not list.
 
-**Component 4 - Card** (full width minus 32dp insets, 12dp radius, 1dp outline #CBD5E1): Work queue dashboard card, flat surface #FAFAFB. Header ONE row, same baseline: "Work queue" Outfit SemiBold 15sp #0F172A at start, amber Chip Row "25 pending" Outfit Medium 11sp #78350F background #FEF3C7 adjacent to the title, "Cached" Outfit Regular 11sp #475569 at end. Body: seven compact 56dp rows, no row dividers. Each row: 36dp tinted rounded icon square (6dp radius), label Outfit Regular 14sp #0F172A, count chip at end, chevron 16dp #475569. Row 1: amber-tinted square, "Checker inbox tasks", amber chip "7". Row 2: amber-tinted, "Loans awaiting approval", amber chip "12". Row 3: indigo-tinted square, "Approved, awaiting disbursal", indigo chip "6". Row 4: emerald-tinted, "Clients pending activation", emerald chip "4". Row 5: neutral #E2E8F0 square, "Pending reschedule requests", muted chip "0" dimmed but still tappable. Row 6: neutral, "My unsynced drafts", neutral chip "3" live and tappable offline.
+## Content source manifest
+- (no demo collections bound for this state)
 
-**Component 5 - List** (full width minus 32dp insets, 12dp radius, 1dp outline #CBD5E1): Meetings today card, flat surface #FAFAFB. Header ONE row, same baseline: "Meetings today" Outfit SemiBold 15sp #0F172A at start, "Cached" Outfit Regular 11sp #475569 at end. Body: three 56dp rows, 1dp dividers #CBD5E1. Each row: leading 36dp calendar icon square on #E0E7FF, primary text Outfit Regular 14sp #0F172A, sub-text Outfit Regular 12sp #475569, trailing chevron 16dp #475569. Row 1: "Village Bank - Tlalpan", "9:00 AM · 8 members". Row 2: "COACREDIT - Iztapalapa", "10:30 AM · 5 members". Row 3: "Individual meeting - Rosa M.", "11:45 AM · 1 member".
+## Components (vocabulary used in this prompt)
+- action_grid
+- avatar_row
+- bottom_sheet
+- card
+- extended_fab
+- header
+- list
+- navigation
+- search_bar
 
-**Component 6 - Card** (full width minus 32dp insets, 12dp radius, 1dp outline #CBD5E1): Portfolio at a glance dashboard card, flat surface #FAFAFB. Header ONE row, same baseline: "Portfolio at a glance" Outfit SemiBold 15sp #0F172A at start, "Cached" Outfit Regular 11sp #475569 at end. Body: 2-column Grid, 9 cells; full-width cells for long currency amounts. "Active clients" "1,098" Outfit Bold 20sp #0F172A. "Active loans" "60". "Outstanding" full-width cell "MX$1,284,500" Outfit Bold 22sp #0F172A. "Overdue" "MX$42,100" Outfit Bold 18sp #B3261E. "Loans in arrears" "8". "PAR" "7.5%" Outfit Bold 18sp #B3261E. "Savings balance" full-width "MX$215,200" Outfit Bold 20sp #0E7A3B. "Groups" "23". "Centres" "4". All captions Outfit Regular 12sp #475569.
+## Shell (app-shell resolved for this state)
+- Home: navigates to home
+- Clients: navigates to clients
+- Centers: navigates to centers
+- Groups: navigates to groups
+- Render MUST keep nav/bar elements consistent with the list above — present or absent, never partial.
 
-**Component 7 - Action Grid** (full width minus 32dp insets, 12dp radius, 1dp outline #CBD5E1): Quick actions dashboard card, flat surface #FAFAFB. Header: "Quick actions" Outfit SemiBold 15sp #0F172A. Body: 4-column icon-over-label grid; each 72dp cell on #E0E7FF background, 12dp radius, icon 24dp #4338CA above label Outfit Regular 12sp #0F172A. Seven cells: "New client" (person_add), "New group" (groups), "New centre" (domain), "Collection sheet" (fact_check), "Run reports" (bar_chart), "Search" (search), "Path Tracker" (person_pin_circle). All 7 cells tappable while offline.
+## Tokens (design-tokens roles consumed)
+- Colors: primary / secondary / surface / on-surface / on-surface-variant / error (M3 standard roles).
+- Typography: body-large / title-large (M3 standard roles).
+- Spacing: gap.sm / gap.md / gap.lg.
+- ALL token references are by name from the uploaded design system — no hex literals, no inline size values.
 
-**Component 8 - List** (full width minus 32dp insets, 12dp radius, 1dp outline #CBD5E1): Recently opened card, flat surface #FAFAFB. Header ONE row, same baseline: "Recently opened" Outfit SemiBold 15sp #0F172A at start, "View all" Outfit Medium 13sp #4338CA text action at end. Body: three 56dp rows, 1dp dividers #CBD5E1. Each row: leading 36dp type icon square on #E2E8F0, primary text Outfit Regular 14sp #0F172A, sub-text Outfit Regular 12sp #475569, trailing chevron. Row 1: "Rosa Martinez", "Client · opened 1 h ago". Row 2: "Loan #00123456", "Loan account · 3 h ago". Row 3: "Village Bank - Tlalpan", "Group · 5 h ago".
+## Self-Validation Checklist (MANDATORY)
 
-DO NOT use em-dash anywhere in text. DO NOT make any headline >3 lines or any subtitle >25 words. DO NOT break the page theme between sections. DO NOT place light text on light buttons or dark text on dark buttons.
+Before returning the rendered mockup, verify ALL of these are true. If any fails, FIX the output and re-render.
 
-Scrollable vertical layout on #FAFAFB, 32dp horizontal insets, 16dp vertical gap between all cards. The amber #D97706 offline pill and the "Cached" label woven into each data card header give the loan officer an immediate read of data freshness; the flat hairline-outlined cards on white keep the professional calm a data-dense field dashboard demands, while indigo #4338CA on action chips and avatar anchors every interaction in trust.
+- [ ] **Per-state shape:** the render shows ONLY this state ("offline"). Do not blend multiple states into one mockup.
+- [ ] **Realistic content:** every text label and data point is realistic, believable, and consistent with the ILLUSTRATIVE sample content above (this project's own domain). Figures may differ from the samples as long as they are realistic and of the same kind/magnitude — verbatim reproduction is NOT required. NO lorem, NO generic numbered placeholders, NO empty strings.
+- [ ] **Token fidelity:** colors come from the uploaded design system (primary/secondary/surface/etc.) by name; spacing comes from declared scale tokens. No invented hex codes, no invented size literals.
+- [ ] **Component vocabulary:** every component in the render maps to a named design-system component (Card, FAB, BottomBar, etc.) — no invented or off-system components.
+- [ ] **Archetype honored:** the layout follows the "dashboard" archetype skeleton — composition order top → bottom matches the Composition section.
+- [ ] **App-shell parity:** if a bottom nav, top app bar, or FAB appears in the render, it matches the resolved shell from the app-shell config. Shell elements are either present-and-consistent OR absent — never partial.
+- [ ] **Every affordance leads somewhere:** each button, link, tab and card that LOOKS interactive resolves to a real destination — a route in this project or a section on this page. Nothing is decorative-but-clickable, and nothing points at a page that does not exist.
+- [ ] **No em-dashes:** copy you write contains NO em-dash character. Use a colon, a comma, or a full stop instead — including inside <title>, headings, and any separator between a page name and the brand name. Copy quoted in this prompt is reproduced VERBATIM, punctuation included; never reword declared text to satisfy this check.
+- [ ] **One shape system:** corner radii come from at most THREE distinct values across the whole render. Do not mix many radii.
+- [ ] **Responsive, phone-first (RULE-MOCKUP-RESPONSIVE-001):** design the compact phone layout first, then widen it — Tailwind md: (medium) turns it into two columns or list-detail as the screen spec's tablet layout describes, lg: (expanded) caps content width and adds columns. No fixed-width root and no phone-width max-w cap; a single stacked column at every width is a fail.
+
+If any of these fail and the fix isn't clear → halt rendering and surface "Self-validation failed at: {checkpoint}."
+
+Return ONLY when all 10 checkpoints pass.
 
 ↑↑↑ MOCKUP PROMPT

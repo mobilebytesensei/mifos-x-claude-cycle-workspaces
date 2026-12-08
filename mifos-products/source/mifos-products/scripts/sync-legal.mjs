@@ -37,16 +37,16 @@ for (const [app, pages] of Object.entries(sources)) {
       const text = await res.text();
       if (!text.startsWith("# ")) throw new Error("response is not a Markdown document");
       const current = fs.existsSync(dest) ? fs.readFileSync(dest, "utf8") : null;
-const older = current !== null && effectiveDate(text) !== null && effectiveDate(current) !== null
-  && effectiveDate(text) < effectiveDate(current);
-if (older) {
-  // Never publish an older policy over a newer one: the committed copy is ahead of the app's
-  // default branch (its update is not merged yet). It becomes current once that merges.
-  failed++;
-  console.warn(`[sync-legal] ${app}/${page}: ${url} is older than the committed copy — keeping the committed copy until the app's update is merged`);
-  continue;
-}
-if (current === text) {
+      const older = current !== null && effectiveDate(text) !== null && effectiveDate(current) !== null
+        && effectiveDate(text) < effectiveDate(current);
+      if (older) {
+        // Never publish an older policy over a newer one: the committed copy is ahead of the app's
+        // default branch (its update is not merged yet). It becomes current once that merges.
+        failed++;
+        console.warn(`[sync-legal] ${app}/${page}: ${url} is older than the committed copy — keeping the committed copy until the app's update is merged`);
+        continue;
+      }
+      if (current === text) {
         console.log(`[sync-legal] ${app}/${page}: current`);
       } else {
         fs.mkdirSync(path.dirname(dest), { recursive: true });

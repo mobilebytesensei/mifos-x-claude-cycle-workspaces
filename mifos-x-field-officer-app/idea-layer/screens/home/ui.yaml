@@ -1,4 +1,11 @@
 # home — UI contract. AUTHORED via /idea-plan-add 2026-10-26; enriched by /idea-feature-enrich the same day.
+# RE-ENRICHED 2026-12-08 for D4 (MIFOSAC-860, App shell and Home, finalised for every role). Design source = the
+# Stitch project 7827654798820675169: the approved frames "Home" (field officer) and "Supervisor Home", plus the D4
+# frames "Home — Report viewer", "Home — Tablet", "Home — Wide", "Home — Avatar menu", "Home — First sync",
+# "Home — Sync failed", "Home — No meetings · All caught up" and "All actions". Spec: plan-layer/plans/
+# PLAN-r1-screen-design-261207-001.md §D4 content proposal; IA: RESEARCH-navigation-ia-261207-001.md.
+# The 2026-10-26 FR-DASH card dashboard (collections / work queue / meetings / portfolio tiles / quick actions /
+# recent) is SUPERSEDED: its data contracts (FR-DASH-01..07) now feed the D4 modules — see `replaces` below.
 
 schema_version: "3.1"
 screen_id: home
@@ -6,17 +13,25 @@ name: Home
 status: enriched
 archetype: dashboard          # templates/prototype-render/ARCHETYPES.yaml id (RV-020)
 
-business_logic:               # STEP 5.AUTHOR-LOGIC 2026-10-26
+design_source:
+  tier: stitch
+  project: "https://stitch.google.com/projects/7827654798820675169"
+  approved_frames: ["Home", "Supervisor Home"]            # operator-approved before D4; kept unchanged
+  d4_frames: ["Home — Report viewer", "Home — Tablet", "Home — Wide", "Home — Avatar menu", "Home — First sync", "Home — Sync failed", "Home — No meetings · All caught up", "All actions"]
+  module_set_decision: "six-module field-officer Home kept (plan §D4 open question default; operator 'continue' 2026-12-08)"
+  white_label: "Home has no product brand slot on phones (the search bar carries the avatar only); the wide drawer header shows the app-profile logo + store.title (FR-BRAND-01), never a hard-coded name"
+
+business_logic:               # STEP 5.AUTHOR-LOGIC 2026-10-26; re-authored 2026-12-08 for D4
   kind: composite
   processing_kind: on_demand
   library_refs: []
   external_library_refs: [ktor, store5]
   required_modules: [core/data, core/model, core/network, core/store, feature/home]
   required_modules_hash: "2b022cb0e7035dc8a76b16418a91819880df5d35765f28b05fd91bbab4431e20"
-  description: "Read-only fan-out over the signed-in officer's day: resolves scope from the staff link (my portfolio, else office-wide), subscribes only the cards the permission list allows, and folds each source into its own cached card. PAR, outstanding and overdue are computed per currency from active loans, never from stretchy reports."
-  description_hash: "6923fa39b556063876d33a2abf35c1c18cb6df61dbf5c26702160e771fb37d23"
+  description: "Read-only fan-out over the signed-in user's day, shaped by role: the permission list decides which modules exist (field officer: next stop, actions, needs attention, waiting for approval, recent clients, reports; supervisor: approvals, supervisor actions, branch numbers, branch reports; read-only: find a client, reports). Each module reads its own cached store and checks its permission before loading; amounts are shown in the tenant currency and never summed across currencies."
+  description_hash: "d4-2026-12-08"
   description_author: "claude-via-idea-feature-enrich"
-  description_authored_at: "2026-10-26T17:30:00Z"
+  description_authored_at: "2026-12-08T00:00:00Z"
 
 feature_profile:                # STEP 5.PROFILE 2026-10-26 — re-derived from scaffold-default
   combo_id: read_dashboard      # FEATURE_FACETS canonical_combos: read_shape dashboard (N per-card streams), baseline feature/home
@@ -27,447 +42,534 @@ feature_profile:                # STEP 5.PROFILE 2026-10-26 — re-derived from 
   heal: auto
   profile_hash: "sha256:efe8bfdc248db93a3ea9e80b2b28fffca234e3faf8f812cfc8a1e555e561fd8f"
 
+# ──────────────── ROLES (permission-derived, never a role name) ────────────────
+# IA rules (RESEARCH-navigation-ia): 1 hide, never disable · 2 no empty containers · 3 no permission ≠ no data (a
+# permitted module with no data says so in one line) · 4 each module checks its permission before loading.
+roles:
+  field_officer:
+    detected_by: "READ_COLLECTIONSHEET or a staff-linked loan officer"
+    modules: [next_stop_card, your_actions, needs_attention, waiting_for_approval, recent_clients, your_reports]
+    navigation: [home, clients, collect, inbox, reports]
+    create_fab: true
+  supervisor:
+    detected_by: "any *_CHECKER or CHECKER_SUPER_USER, or APPROVE_LOAN / ACTIVATE_CLIENT"
+    modules: [needs_your_action, supervisor_actions, branch_today, branch_reports]
+    navigation: [home, clients, inbox, reports]
+    create_fab: false
+  report_viewer:
+    detected_by: "READ_CLIENT + READ_REPORT and no create, collect or checker permission"
+    modules: [find_a_client, your_reports]
+    navigation: [home, clients, reports]
+    create_fab: false
+    note: "no Create, no Collect, no Inbox — hidden, never disabled"
+
 # ──────────────── STATES ────────────────
-# The SCREEN never blocks on one source: each card owns its ScreenState (loading / content / empty /
-# error / offline) via IndependentCardLayout + aggregateDashboardProgress. The screen-level states
-# below describe the shell only.
-# Vocabulary = SCREEN_ARCHETYPES.yaml#dashboard.states_required.
-states: [loading, content, partial_failure, error, offline]
+states: [loading, content, supervisor, report_viewer, no_meetings, first_sync, sync_failed, offline, error, avatar_menu]
 initial_state: loading       # ES3 — api-backed primary read
 
-# `demo_data` per row = the fixture `{{bindings}}` resolve against in prompts/previews (MXN gateway shape).
 state_detail:
   - id: loading
-    components: [top_bar, header, card_skeletons]
-    note: "first open with an empty cache: header renders from the session immediately, cards show shimmer"
-    demo_data: &header_demo
-      greeting: "Good morning, Irving"
-      headerContext: "CENTRAL · Mon 26 Oct 2026 · Mifos field officer gateway"
-      scopeLabel: "My portfolio"
+    kind: loading
+    components: [search_bar, progress_lottie, nav_bar]
+    note: "first open with an empty cache: the search bar and navigation render at once; the Mifos Lottie (core/ui AppProgressIndicator) sits centred in the content area — no skeletons, no M3 indicator"
   - id: content
-    components: [top_bar, header, collections_card, work_queue_card, meetings_card, portfolio_card, quick_actions, recent_card]
-    demo_data: &content_demo
-      <<: *header_demo
-      collectionsSummary: "14 clients due · MX$18,450 due · MX$6,200 collected · 3 overdue"
-      portfolioSummary: "1,098 active clients · 60 active loans · MX$1,284,500 outstanding · PAR 7.5%"
-  - id: partial_failure
-    components: [top_bar, header, collections_card, work_queue_card, meetings_card, portfolio_card, quick_actions, recent_card, card_error_retry]
-    note: "one or more cards show their own error with retry (per-card error_badge); the others keep rendering — never a whole-screen error for one failing source"
+    kind: content
+    role: field_officer
+    components: [search_bar, greeting, next_stop_card, your_actions, needs_attention, waiting_for_approval, recent_clients, your_reports, create_fab, nav_bar]
+    demo_data: &fo_demo
+      firstName: "Asha"
+      dayLine: "Tue 6 Dec · 3 meetings · ₹1,24,500 due"
+      nextStop: { centre: "Rampur Centre", time: "10:00", distance: "3.4 km", minutes: "12 min", due: "₹24,000", clients: 12 }
+      syncWaiting: 3
+  - id: supervisor
+    kind: content
+    role: supervisor
+    components: [search_bar, greeting, needs_your_action, supervisor_actions, branch_today, branch_reports, nav_bar]
+    note: "the approved 'Supervisor Home' frame, unchanged"
     demo_data:
-      <<: *content_demo
-      failed_cards: [collections_card, meetings_card]
-    # 2026-11-28 redesign: the failure shows ONCE, as card_error_retry INSIDE the failed card (icon +
-    # message + Retry on one row). The card's subtitle is NOT rewritten to an error line — that doubled
-    # the message (summary line + error box) on device.
-  - id: error
-    components: [top_bar, header, screen_error_retry, quick_actions, recent_card]
-    demo_data: *header_demo
-    note: >
-      EVERY remote card failed and nothing is cached (first open, server unreachable). One combined
-      error with a single retry-all replaces six stacked card errors. Header (from the session),
-      quick actions (local permission list) and recent records (local) still render — the officer can
-      still start a create or reopen a record.
+      firstName: "Rajesh"
+      dayLine: "Tue 6 Dec · Sitapur Branch · 12 pending approvals"
+      branch: { collected: "82%", par30: "3.1%", officersInField: 5 }
+  - id: report_viewer
+    kind: content
+    role: report_viewer
+    components: [search_bar, find_a_client, your_reports, nav_bar]
+    note: "read-only user: Find a client (recent clients, tap to open read-only) and Your reports (up to 3 pinned + View all); no greeting card, no Create"
+  - id: no_meetings
+    kind: empty
+    role: field_officer
+    components: [search_bar, greeting, no_meetings_row, your_actions, needs_attention, waiting_for_approval, recent_clients, your_reports, create_fab, nav_bar]
+    note: "IA rule 3: permission present, no data — Next stop becomes one line naming the next meeting day; Needs attention becomes the one positive line 'All caught up' (the frame shows both together)"
+    demo_data: { dayLine: "Tue 6 Dec · No collections due", nextMeeting: "Thu 8 Dec" }
+  - id: first_sync
+    kind: content
+    role: field_officer
+    components: [search_bar, first_sync_row, greeting, next_stop_card, your_actions, needs_attention, waiting_for_approval, recent_clients, your_reports, create_fab, nav_bar]
+    note: "first sign-in download still running: one slim row under the search bar with a thin determinate line; tap → offlineSync; modules fill in as data arrives"
+    demo_data: { done: 52, total: 124 }
+  - id: sync_failed
+    kind: error
+    role: field_officer
+    components: [search_bar, sync_failed_alert, greeting, next_stop_card, your_actions, needs_attention, waiting_for_approval, recent_clients, your_reports, create_fab, nav_bar]
+    note: "the ONE Home alert the IA allows: a single errorContainer line with Retry, shown until resolved; the sync icon carries a red dot"
+    demo_data: { failed: 3 }
   - id: offline
-    components: [top_bar, header, collections_card, work_queue_card, meetings_card, portfolio_card, quick_actions, recent_card]
-    note: "cached figures render with their age (DashboardProgressBar freshness strip); drafts row still live"
-    demo_data:
-      <<: *content_demo
-      headerContext: "CENTRAL · Mon 26 Oct 2026 · Offline · Updated 2 h ago"
+    kind: offline
+    role: field_officer
+    components: [search_bar, greeting, next_stop_card, your_actions, needs_attention, waiting_for_approval, recent_clients, your_reports, create_fab, nav_bar]
+    note: "only the sync icon changes (amber cloud-off); every module shows its cached data; reports marked 'Needs network' stay visible and say so when tapped"
+  - id: error
+    kind: error
+    components: [search_bar, screen_error_retry, recent_clients, nav_bar]
+    note: "nothing cached and every remote module failed (first open, server unreachable): one combined error with Retry; recent clients (local) still render"
+  - id: avatar_menu
+    kind: overlay
+    role: field_officer
+    components: [search_bar, avatar_menu, nav_bar]
+    note: "the avatar in the search bar opens a menu over Home (scrim): header with the user's name and 'username · office · tenant'; Profile · Settings · Offline & sync · Path tracking (only where built) · Help · Sign out"
+    demo_data: { name: "Asha", meta: "fieldofficer · CENTRAL · mifos-bank-1" }
 
-state_compositions:          # SCREEN_ARCHETYPES dashboard defaults
-  loading:
-    components: [top_bar, header, card_skeletons]
-    description: "top bar + greeting render from the session; collections, work queue, meetings and portfolio show shimmer skeletons in their real shapes (2×2 KPI blocks, 6 queue rows, 3 meeting rows, tile grid); avatar hidden; no spinners"
-  partial_failure:
-    components: [top_bar, header, collections_card, work_queue_card, meetings_card, portfolio_card, quick_actions, recent_card, card_error_retry]
-    description: "collections and meetings each show ONE inline card_error_retry row inside the card (icon · message · Retry); every other card fully loaded; no banner, no rewritten subtitle"
+visual_assets: []            # dashboard archetype: figures are data-driven renders; client photos are data, not generated art
 
-visual_assets: []            # dashboard archetype: figures are data-driven renders, no generated art; empty states are copy-only
-
-# ──────────────── SHELL (RULE-APP-SHELL-001 — merges over design-system/app-shell.yaml) ────────────────
-# The top bar itself is declared as the `top_bar` component below (the Stitch prompt builder renders
-# components, not the shell's top_app_bar), mirroring design-system/app-shell.yaml#top_app_bar.
+# ──────────────── SHELL (RULE-APP-SHELL-001) ────────────────
 shell:
-  top_app_bar_visible: true
-  bottom_navigation_visible: true      # compact only; medium/expanded swap it for a navigation rail
+  top_app_bar_visible: false            # D4: the search bar is the top of Home (no top app bar)
+  bottom_navigation_visible: true       # compact only; rail on medium, drawer on expanded — see `navigation`
+  app_shell_sync: "design-system/app-shell.yaml still declares the 2026-10 nav (Home · Clients · Centers · Groups); align it to `navigation` below when D4 is built (changing it re-hashes every preview, so it is a build-time step)"
+
+navigation:
+  sections:                             # fixed order; each only with its permission (IA rule 1)
+    - { id: home, label: "{strings.screens.home.nav_home}", icon: home, target: home, permission: [] }
+    - { id: clients, label: "{strings.screens.home.nav_clients}", icon: groups, target: clientList, permission: [READ_CLIENT] }
+    - { id: collect, label: "{strings.screens.home.nav_collect}", icon: payments, target: individualCollectionSheet, permission: [READ_COLLECTIONSHEET] }
+    - { id: inbox, label: "{strings.screens.home.nav_inbox}", icon: inbox, target: checkerInbox, permission_any: ["*_CHECKER", CHECKER_SUPER_USER], badge: "pending approvals count" }
+    - { id: reports, label: "{strings.screens.home.nav_reports}", icon: bar_chart, target: runReports, permission: [READ_REPORT] }
+  compact: "< 600dp — M3 NavigationBar at the bottom, labels always shown; extended Create FAB above it at the end"
+  medium: "600–1239dp — M3 NavigationRail with labels; the Create FAB at the top of the rail"
+  expanded: "≥ 1240dp — M3 permanent NavigationDrawer: app-profile logo + store.title header, then an extended Create button, then the sections"
+  on_click:
+    action: navigate_section
+    action_contract:
+      effect: navigate
+      library_refs: []
+      description: "Switches to the tapped top-level section; the current section is highlighted and its back stack kept."
+      action_contract_author: "claude-via-idea-feature-enrich"
+      action_contract_authored_at: "2026-12-08T00:00:00Z"
 
 refresh:
   pull_to_refresh: true
-  effect: "retry every visible card's stream (forceFresh)"
-
-# ──────────────── STRINGS (RULE-IDEA-I18N-COVERAGE-001 / RULE-IMPL-NO-HARDCODED-STRING-001) ────────────────
-# Every visible label references `{strings.screens.home.<key>}` in the project table
-# idea-layer/_strings/strings.yaml; implementation emits them to feature/home
-# composeResources/values/strings.xml as feature_home_<key>.
+  effect: "refreshes every visible module's stream (forceFresh)"
 
 # ──────────────── COMPONENTS ────────────────
 # `permission:` = the code(s) whose ABSENCE removes the component (docs.yaml#permission_model).
 components:
-  # ── Top app bar (2026-11-28 redesign; = design-system/app-shell.yaml#top_app_bar) ──
-  - id: top_bar
-    type: top_app_bar
-    testTag: dashboard_top_bar
-    states: [loading, content, partial_failure, error, offline]
-    title: "MifosXDroid"
-    description: >
-      ONE flat 64dp row, every item vertically centred on the same line, white surface with a hairline
-      bottom divider (never a raised rounded card). Start: Mifos X logo mark then the "MifosXDroid"
-      wordmark, then a small connection pill (green dot + "Online"; amber "Offline" when offline).
-      End, right-aligned and evenly spaced 48dp icon buttons: Search, Notifications (bell with a small
-      red unread badge), then a 36dp circular initials avatar ("IZ"). No settings gear in the bar —
-      Settings lives in the avatar menu. The avatar is hidden while loading.
+  # ── Search bar (the top of Home) ──
+  - id: search_bar
+    type: search_bar
+    testTag: home_search_bar
+    placeholder_by_role: { field_officer: "{strings.screens.home.search_hint}", supervisor: "{strings.screens.home.search_hint_supervisor}", report_viewer: "{strings.screens.home.search_hint_viewer}" }
+    description: "M3 search bar (56dp pill, surfaceContainerHigh) at the top; trailing a sync icon with a count badge, then the 32dp circular avatar (photo, else initials). No app name or logo."
+    on_click:
+      action: open_search
+      target: search
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens global search across the records this user can read."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
     actions:
-      - id: search
+      - id: sync_icon
         type: icon_button
-        icon: search
-        label: "{strings.screens.home.qa_search}"
-        testTag: dashboard_search_action
+        testTag: home_sync_icon
+        states_visual: { synced: "cloud-done", waiting: "cloud + count badge", syncing: "cloud-sync animating", offline: "amber cloud-off", failed: "cloud + red dot" }
         on_click:
-          action: open_search
-          target: search
+          action: open_sync
+          target: offlineSync
           action_contract:
             effect: navigate
             library_refs: []
-            description: "Opens search across the officer's clients, groups, centers and accounts."
+            description: "Opens Offline sync, where waiting changes, downloads and failures are shown."
             action_contract_author: "claude-via-idea-feature-enrich"
             action_contract_authored_at: "2026-12-08T00:00:00Z"
-      - id: notifications
-        type: icon_button
-        icon: notifications
-        badge: "unread count (hidden at 0)"
-        testTag: dashboard_notification_action
-        on_click:
-          action: open_notifications
-          target: notifications
-          action_contract:
-            effect: navigate
-            library_refs: []
-            description: "Opens the notification inbox with approvals and sync messages; the unread badge clears for the items seen."
-            action_contract_author: "claude-via-idea-feature-enrich"
-            action_contract_authored_at: "2026-12-08T00:00:00Z"
-      - id: open_profile
+      - id: avatar
         type: avatar_button
-        label: "{strings.screens.home.action_profile}"
-        testTag: home_profile
-        states: [content, partial_failure, error, offline]
-        menu:
-          - id: menu_profile
-            label: "{strings.screens.home.action_profile}"
-            on_click:
-              action: open_profile
-              target: profile
-              action_contract:
-                effect: navigate
-                library_refs: []
-                description: "Opens the officer's profile from the avatar menu: name, office, roles and the server in use."
-                action_contract_author: "claude-via-idea-feature-enrich"
-                action_contract_authored_at: "2026-12-08T00:00:00Z"
-          - id: open_settings
-            label: "{strings.screens.home.action_settings}"
-            testTag: home_settings
-            on_click:
-              action: open_settings
-              target: settings
-              action_contract:
-                effect: navigate
-                library_refs: []
-                description: "Opens Settings from the avatar menu, where server, offline sync, security and language live."
-                action_contract_author: "claude-via-idea-feature-enrich"
-                action_contract_authored_at: "2026-12-08T00:00:00Z"
+        testTag: home_avatar
+        on_click:
+          action: open_avatar_menu
+          target: avatar_menu
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Opens the account menu over Home."
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-12-08T00:00:00Z"
 
-  - id: header
+  - id: greeting
     type: header
-    testTag: home_header
-    title: "{{greeting}}"
-    subtitle: "{{headerContext}}"
-    chip: "{{scopeLabel}}"
-    title_binding: "greeting = {strings.screens.home.greeting_morning|greeting_afternoon|greeting_evening} by device local time, formatted with session.user.firstname"
-    title_note: "data-bound (not a brand) — the shell top bar carries the app identity"
-    description: >
-      Greeting block BELOW the top bar, TEXT ONLY: the greeting headline, one muted meta line
-      (office · business date · server) and a small tonal "My portfolio" scope chip. No avatar, no
-      settings icon and no buttons here — those live in the top bar.
-    fields:
-      - { key: office, from: "session.user.officeName" }
-      - { key: businessDate, from: "businessDate", format: date, note: "Fineract BUSINESS_DATE, not the device date" }
-      - { key: instance, from: "liveServerInstance.name" }
-    scope_chip:
-      label_when_staff: "{strings.screens.home.scope_my_portfolio}"
-      label_when_office: "{strings.screens.home.scope_office}"
-      testTag: home_scope_chip
-    actions: []
-    # operator 2026-10-27: the navigation drawer is removed; its entries live on Home (checker inbox =
-    # work-queue tile; collection sheet / run reports / path tracker = quick actions).
-    # operator 2026-11-28: profile + settings left the greeting for the top bar — see `shell` below.
+    testTag: home_greeting
+    title: "{strings.screens.home.greeting_morning}"
+    title_binding: "greeting_morning|afternoon|evening by device time, with session.user.firstname"
+    subtitle_by_role:
+      field_officer: "{strings.screens.home.day_line}"            # date · meetings · amount due (amount in tertiary/amber)
+      supervisor: "{strings.screens.home.day_line_supervisor}"
+    style: "headlineSmall greeting, bodyMedium meta line; text only"
 
-  # ── 0. Section header (shared by every card) ──
-  # Every card header is ONE row: title (+ optional count pill) at the start, the text action
-  # ("Open collection sheet ›", "View all") at the end — same baseline, vertically centred. The action
-  # never drops below the title.
-
-  - id: card_skeletons
-    type: shimmer
-    testTag: home_skeleton
+  - id: progress_lottie
+    type: progress
+    testTag: home_loading
     states: [loading]
+    description: "core/ui AppProgressIndicator — the Mifos Lottie, centred"
 
-  # ── 1. Today's collections ──
-  - id: collections_card
+  - id: first_sync_row
+    type: progress_row
+    testTag: home_first_sync
+    states: [first_sync]
+    text: "{strings.screens.home.first_sync}"
+    description: "one slim surfaceContainerHigh row under the search bar: text + chevron, a thin determinate LinearProgress line at its foot (52/124) — the only progress on Home"
+    on_click:
+      action: open_first_sync
+      target: offlineSync
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens Offline sync to see the first download's progress."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: sync_failed_alert
+    type: inline_alert
+    testTag: home_sync_failed
+    states: [sync_failed]
+    text: "{strings.screens.home.sync_failed}"
+    style: { container: errorContainer, icon: error, height: "48dp single line" }
+    action:
+      id: retry_sync
+      label: "{strings.screens.home.retry}"
+      on_click:
+        action: retry_sync
+        action_contract:
+          effect: call_api
+          library_refs: []
+          external_library_refs: [ktor]
+          description: "Retries uploading the changes that failed to sync; the alert disappears once they go through."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  # ── Field officer modules (the approved "Home" frame) ──
+  - id: next_stop_card
     type: card
-    testTag: home_collections
-    states: [content, partial_failure, offline]
-    title: "{strings.screens.home.collections_title}"
-    subtitle: "{{collectionsSummary}}"
-    description: >
-      Card header is ONE row: "Today's collections" at the start and the "Open collection sheet ›" text
-      button at the end, on the same baseline (never dropped below the title). Body: 2×2 KPI grid kept
-      2-column even on phones — due clients, due amount (emphasised), collected (green), overdue
-      clients (red).
-    permission: [READ_COLLECTIONSHEET]
-    items:          # KPI figures (label + bound value) — `items` is the key the prompt builder enumerates
-      - { key: dueClients, from: "collectionSheet.clients.size", label: "{strings.screens.home.collections_due_clients}" }
-      - { key: dueAmount, from: "collectionSheet.totalDue", label: "{strings.screens.home.collections_due_amount}", format: currency, emphasis: true }
-      - { key: collectedAmount, from: "collectionSheet.totalCollected", label: "{strings.screens.home.collections_collected}", format: currency, semantic: moneyPositive }
-      - { key: overdueClients, from: "collectionSheet.overdueCount", label: "{strings.screens.home.collections_overdue}", semantic: moneyNegative }
-    empty_copy: "{strings.screens.home.collections_empty}"
+    testTag: home_next_stop
+    states: [content, first_sync, sync_failed, offline]
+    permission_all: [READ_CALENDAR]
+    permission_any: [READ_CENTER, READ_GROUP]
+    title: "{strings.screens.home.next_stop}"
+    fields:
+      - { key: title, text: "{strings.screens.home.next_stop_title}", from: "meeting.entityName · meeting.time" }
+      - { key: travel, text: "{strings.screens.home.next_stop_travel}", from: "distance · travel minutes (location permission; hidden without it)" }
+      - { key: due, text: "{strings.screens.home.next_stop_due}", from: "collectionSheet.totalDue (tenant currency, amber) · clients" }
+    map_thumbnail: "a small route thumbnail at the end (map tile + pin); hidden without location"
     actions:
-      - id: open_collection_sheet
+      - id: start_collection
         type: button
-        label: "{strings.screens.home.collections_open}"
-        testTag: home_open_collection_sheet
+        label: "{strings.screens.home.start_collection}"
+        testTag: home_start_collection
         permission: [READ_COLLECTIONSHEET]
         on_click:
-          action: open_collection_sheet
+          action: start_collection
           target: individualCollectionSheet
           action_contract:
             effect: navigate
             library_refs: []
-            description: "Opens the collection sheet for the officer's office and today's business date, where amounts are entered and posted (posting additionally needs SAVE_COLLECTIONSHEET)."
-            action_contract_hash: "6944c315dbdcefcc1653c1e3f544f5821a76b71cdd33cd8e24c1946bda4b4e15"
-            action_contract_author: "claude-via-idea-plan-add"
-            action_contract_authored_at: "2026-10-26T16:30:00Z"
+            description: "Opens the collection sheet for this meeting's centre and today's business date."
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-12-08T00:00:00Z"
+      - id: directions
+        type: tonal_button
+        label: "{strings.screens.home.directions}"
+        testTag: home_directions
+        on_click:
+          action: open_directions
+          action_contract:
+            effect: platform_call
+            library_refs: []
+            description: "Opens the device's maps app with directions to the centre's saved location."
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-12-08T00:00:00Z"
 
-  # ── 2. Work queue ──
-  - id: work_queue_card
-    type: card
-    testTag: home_work_queue
-    states: [content, partial_failure, offline]
-    title: "{strings.screens.home.queue_title}"
-    hidden_when: "every row below is absent"
-    header_badge: "total pending count as an amber pill beside the title (e.g. '25 pending')"
-    description: >
-      2026-11-28 redesign: compact 56dp list rows (tinted rounded icon square · label · count chip ·
-      chevron), NOT tall 2-column tiles — the old tiles were mostly empty space and pushed the queue
-      off-screen. Count chip tone: amber for approvals, indigo for disbursals, emerald for clients,
-      neutral otherwise; a zero count renders muted (still tappable).
-    items:          # count rows, each tappable
+  - id: no_meetings_row
+    type: info_row
+    testTag: home_no_meetings
+    states: [no_meetings]
+    text: "{strings.screens.home.no_meetings}"
+    description: "one surfaceContainerHigh row with a calendar icon in place of the Next stop card"
 
-      - id: queue_checker
-        type: row
-        testTag: home_queue_checker
-        label: "{strings.screens.home.queue_checker}"
-        count_from: "checkerTasks.size"
-        permission_any: ["*_CHECKER", CHECKER_SUPER_USER]
-        on_click:
-          action: open_checker_inbox
-          target: checkerInbox
-          action_contract:
-            effect: navigate
-            library_refs: []
-            description: "Opens the checker inbox listing maker-checker tasks awaiting this user's approval; shown only when the user holds a _CHECKER permission or CHECKER_SUPER_USER."
-            action_contract_hash: "859cfb8b68c9b8fe51a6768bc0ca2df829ef836f128121397a4182be24f9414f"
-            action_contract_author: "claude-via-idea-plan-add"
-            action_contract_authored_at: "2026-10-26T16:30:00Z"
-      - id: queue_awaiting_approval
-        type: row
-        testTag: home_queue_approval
-        label: "{strings.screens.home.queue_approval}"
-        count_from: "ownLoans(status=100).size"
-        permission: [READ_LOAN]
-        on_click:
-          action: open_loans_awaiting_approval
-          target: loanAccountList
-          params: { status: 100, scope: own }
-          action_contract:
-            effect: navigate
-            library_refs: []
-            description: "Opens the officer's own loan applications in Submitted-and-pending-approval status (Fineract status 100), filtered by loan officer or submitter per the portfolio scope."
-            action_contract_hash: "6fb50ba68f85f5dab4d07bf47a40e9db99dc50156f708ee1bdffd8c7394d8a1a"
-            action_contract_author: "claude-via-idea-plan-add"
-            action_contract_authored_at: "2026-10-26T16:30:00Z"
-      - id: queue_awaiting_disbursal
-        type: row
-        testTag: home_queue_disbursal
-        label: "{strings.screens.home.queue_disbursal}"
-        count_from: "ownLoans(status=200).size"
-        permission: [READ_LOAN]
-        on_click:
-          action: open_loans_awaiting_disbursal
-          target: loanAccountList
-          params: { status: 200, scope: own }
-          action_contract:
-            effect: navigate
-            library_refs: []
-            description: "Opens the officer's own approved loans that have not yet been disbursed (Fineract status 200), so disbursal can be followed up."
-            action_contract_hash: "8fb1e837ef2593c0cedd6e92fe16c2fdd87d1b3165765a627ab94604ec77db04"
-            action_contract_author: "claude-via-idea-plan-add"
-            action_contract_authored_at: "2026-10-26T16:30:00Z"
-      - id: queue_pending_clients
-        type: row
-        testTag: home_queue_pending_clients
-        label: "{strings.screens.home.queue_pending_clients}"
-        count_from: "pendingClients.totalFilteredRecords"
-        permission: [READ_CLIENT]
-        on_click:
-          action: open_pending_clients
-          target: clientList
-          params: { status: pending }
-          action_contract:
-            effect: navigate
-            library_refs: []
-            description: "Opens the client list filtered to Pending clients in the portfolio scope, where each can be opened and activated by a user holding ACTIVATE_CLIENT."
-            action_contract_hash: "0e9786a130173af76b87319572137b2aadf70c75f996d6d80ce4a82623aa4d45"
-            action_contract_author: "claude-via-idea-plan-add"
-            action_contract_authored_at: "2026-10-26T16:30:00Z"
-      - id: queue_reschedules
-        type: row
-        testTag: home_queue_reschedules
-        label: "{strings.screens.home.queue_reschedules}"
-        count_from: "pendingReschedules.size"
-        permission: [READ_RESCHEDULELOAN]
-        on_click:
-          action: open_pending_reschedules
-          target: loanReschedules
-          action_contract:
-            effect: navigate
-            library_refs: []
-            description: "Opens the pending loan reschedule requests (GET /rescheduleloans?command=pending) so the officer can follow each to its loan."
-            action_contract_hash: "2537cce1546bb3e2efb9ddeb5571938e85d1b8db73065222d6a38fed91f71b9f"
-            action_contract_author: "claude-via-idea-plan-add"
-            action_contract_authored_at: "2026-10-26T16:30:00Z"
-      - id: queue_drafts
-        type: row
-        testTag: home_queue_drafts
-        label: "{strings.screens.home.queue_drafts}"
-        count_from: "formDrafts.size"
-        permission: []          # local — always shown when > 0
-        hidden_when: "count == 0"
-        on_click:
-          action: open_sync_and_drafts
-          target: syncAndDrafts
-          action_contract:
-            effect: navigate
-            library_refs: []
-            description: "Opens Settings › Sync & Drafts, where the officer's kept creates can be opened, resumed, retried or discarded."
-            action_contract_hash: "206dcb4051ecbebebf3446a6becd06a2c17a0efcbc6113dc8bae7e354764514c"
-            action_contract_author: "claude-via-idea-plan-add"
-            action_contract_authored_at: "2026-10-26T16:30:00Z"
-
-  # ── 3. Meetings today ──
-  - id: meetings_card
-    type: list
-    container: card           # a list drawn inside an elevated card (SCREEN_ARCHETYPES dashboard activity_list)
-    testTag: home_meetings
-    states: [content, partial_failure, offline]
-    title: "{strings.screens.home.meetings_title}"
-    permission_all: [READ_CALENDAR]
-    permission_any: [READ_CENTER, READ_GROUP]
-    empty_copy: "{strings.screens.home.meetings_empty}"
-    item:
-      id: meeting_row
-      type: list_item
-      testTag: home_meeting_row
-      fields:
-        - { key: name, from: "meeting.entityName" }
-        - { key: kind, from: "meeting.entityType", values: [center, group] }
-        - { key: time, from: "meeting.time", optional: true }
-        - { key: members, from: "meeting.memberCount", label: "{strings.screens.home.meetings_members}" }
-      on_click:
-        action: open_meeting_entity
-        target: "centerDetail | groupDetail (by entityType)"
-        action_contract:
-          effect: navigate
-          library_refs: []
-          description: "Opens the centre or group whose collection meeting falls today, from where its collection sheet and members are reached."
-          action_contract_hash: "6bede9d9ddba29c93df0f22a6893a0e6ea9fb03ba8fd47c180e54cd80b1c74fe"
-          action_contract_author: "claude-via-idea-plan-add"
-          action_contract_authored_at: "2026-10-26T16:30:00Z"
-
-  # ── 4. Portfolio at a glance ──
-  - id: portfolio_card
-    type: card
-    testTag: home_portfolio
-    states: [content, partial_failure, offline]
-    title: "{strings.screens.home.portfolio_title}"
-    subtitle: "{{portfolioSummary}}"
-    items:          # figure tiles (2-column grid; long currency figures span both columns)
-      - { id: tile_active_clients, label: "{strings.screens.home.tile_active_clients}", from: "clients(status=active).total", permission: [READ_CLIENT] }
-      - { id: tile_active_loans, label: "{strings.screens.home.tile_active_loans}", from: "activeLoans.size", permission: [READ_LOAN] }
-      - { id: tile_outstanding, label: "{strings.screens.home.tile_outstanding}", from: "Σ activeLoans.summary.totalOutstanding", format: currency, permission: [READ_LOAN] }
-      - { id: tile_overdue, label: "{strings.screens.home.tile_overdue}", from: "Σ activeLoans.summary.totalOverdue", format: currency, semantic: moneyNegative, permission: [READ_LOAN] }
-      - { id: tile_in_arrears, label: "{strings.screens.home.tile_in_arrears}", from: "activeLoans.count(inArrears)", permission: [READ_LOAN] }
-      - { id: tile_par, label: "{strings.screens.home.tile_par}", from: "Σ principalOverdue / Σ principalOutstanding", format: percent, permission: [READ_LOAN], note: "computed client-side — the Portfolio at Risk report is not reliable across servers" }
-      - { id: tile_savings, label: "{strings.screens.home.tile_savings}", from: "Σ savings.summary.accountBalance", format: currency, permission: [READ_SAVINGSACCOUNT] }
-      - { id: tile_groups, label: "{strings.screens.home.tile_groups}", from: "groups.total", permission: [READ_GROUP] }
-      - { id: tile_centers, label: "{strings.screens.home.tile_centers}", from: "centers.total", permission: [READ_CENTER] }
-    multi_currency_note: "sums are grouped per currency; a single-currency portfolio shows one figure, a mixed one shows one line per currency — never a cross-currency sum"
-    interactive: false
-    interactive_note: "tiles are figures, not destinations — no tap handler at all (absent affordance, not an empty lambda)"
-
-  # ── 5. Quick actions ──
-  - id: quick_actions
+  - id: your_actions
     type: action_grid
-    testTag: home_quick_actions
-    states: [content, partial_failure, error, offline]
-    title: "{strings.screens.home.quick_actions_title}"
+    testTag: home_your_actions
+    states: [content, no_meetings, first_sync, sync_failed, offline]
+    title: "{strings.screens.home.your_actions}"
     hidden_when: "every action below is absent"
-    # Account creates (loan, savings, share, collateral) are NOT here: each is owned by a client, so
-    # they start from the client profile where that client is known (operator, 2026-10-26).
+    max_items: 8
+    description: "up to 8 round tonal icon buttons with labels, 4 per row; only permitted actions, in this order"
     items:
-      - { id: qa_new_client, label: "{strings.screens.home.qa_new_client}", icon: person_add, permission: [CREATE_CLIENT], target: createNewClient, testTag: home_qa_client }
-      - { id: qa_new_group, label: "{strings.screens.home.qa_new_group}", icon: groups, permission: [CREATE_GROUP], target: createGroup, testTag: home_qa_group }
-      - { id: qa_new_center, label: "{strings.screens.home.qa_new_center}", icon: domain, permission: [CREATE_CENTER], target: createCenter, testTag: home_qa_center }
-      - { id: qa_collection_sheet, label: "{strings.screens.home.qa_collection_sheet}", icon: fact_check, permission: [READ_COLLECTIONSHEET], target: individualCollectionSheet, testTag: home_qa_collection }
-      - { id: qa_run_reports, label: "{strings.screens.home.qa_run_reports}", icon: bar_chart, permission: [READ_REPORT], permission_note: "and at least one READ_<report> (or REPORTING_SUPER_USER)", target: runReports, testTag: home_qa_reports }
-      - { id: qa_search, label: "{strings.screens.home.qa_search}", icon: search, permission: [], target: search, testTag: home_qa_search }
-      # operator 2026-10-27: Path Tracker on Home (the drawer that held it is removed).
-      - { id: qa_path_tracker, label: "{strings.screens.home.qa_path_tracker}", icon: person_pin_circle, permission: [], target: pathTracker, testTag: home_qa_path_tracker }
+      - { id: act_collect, label: "{strings.screens.home.nav_collect}", icon: payments, permission: [READ_COLLECTIONSHEET], target: individualCollectionSheet }
+      - { id: act_repayment, label: "{strings.screens.home.act_repayment}", icon: currency_rupee, permission: [REPAYMENT_LOAN], target: loanRepayment }
+      - { id: act_deposit, label: "{strings.screens.home.act_deposit}", icon: savings, permission: [DEPOSIT_SAVINGSACCOUNT], target: savingsDeposit }
+      - { id: act_new_client, label: "{strings.screens.home.qa_new_client}", icon: person_add, permission: [CREATE_CLIENT], target: createNewClient }
+      - { id: act_loan_application, label: "{strings.screens.home.act_loan_application}", icon: request_quote, permission: [CREATE_LOAN], target: loanApplication }
+      - { id: act_open_savings, label: "{strings.screens.home.act_open_savings}", icon: account_balance_wallet, permission: [CREATE_SAVINGSACCOUNT], target: savingsAccountCreate }
+      - { id: act_add_note, label: "{strings.screens.home.act_add_note}", icon: edit_note, permission: [CREATE_NOTE], target: addNote }
+      - { id: act_upload_document, label: "{strings.screens.home.act_upload_document}", icon: upload_file, permission: [CREATE_DOCUMENT], target: documents }
     item_on_click:
-      action: open_quick_action
+      action: open_action
       action_contract:
         effect: navigate
         library_refs: []
-        description: "Each tile opens its form or tool directly: new client, group or centre, the collection sheet, run reports or search. Account creates (loan, savings, share, collateral) stay on the client profile, where the owning client is known."
-        action_contract_hash: "12afd571cf901d21f879df030f8328a5b9a72fd177f77e7c14d8cf9ec45bc7c2"
+        description: "Each action opens its form directly; actions that need a client first ask which client."
         action_contract_author: "claude-via-idea-feature-enrich"
-        action_contract_authored_at: "2026-10-26T17:45:00Z"
-
-  # ── 6. Recent records ──
-  - id: recent_card
-    type: list
-    container: card
-    testTag: home_recent
-    states: [content, partial_failure, error, offline]
-    title: "{strings.screens.home.recent_title}"
-    hidden_when: "no recent records"
-    source: "local search history (last 5 clients/groups/loans opened)"
-    item:
-      id: recent_row
-      type: list_item
-      testTag: home_recent_row
-      fields:
-        - { key: title, from: "record.name" }
-        - { key: kind, from: "record.type", values: [client, group, center, loan] }
-        - { key: accountNo, from: "record.accountNo" }
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+    more:
+      label: "{strings.screens.home.more}"
+      testTag: home_actions_more
       on_click:
-        action: open_recent_record
-        target: "clientDetail | groupDetail | centerDetail | loanSummary (by type)"
+        action: open_all_actions
+        target: all_actions_sheet
+        action_contract:
+          effect: transform_state
+          library_refs: []
+          description: "Opens All actions: every permitted action grouped by Collect money, Clients, Loans, Savings and Records."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: all_actions_sheet
+    type: bottom_sheet
+    testTag: home_all_actions
+    title: "{strings.screens.home.all_actions}"
+    description: "full-height sheet (the approved 'All actions' frame): sections Collect money · Clients · Loans · Savings · Records, each a list row with a round icon, title and one-line purpose; only permitted actions; a closing note names the actions done by the supervisor"
+    style: { compact: "full-screen sheet with drag handle and close ×", expanded: "side sheet 400dp" }
+
+  - id: needs_attention
+    type: list
+    container: section
+    testTag: home_needs_attention
+    states: [content, first_sync, sync_failed, offline]
+    title: "{strings.screens.home.needs_attention}"
+    items:
+      - { id: overdue_followups, label: "{strings.screens.home.overdue_followups}", meta: "7 loans", amount: "₹38,200 (error colour)", permission: [READ_LOAN], target: loanAccountList }
+      - { id: repayments_due_today, label: "{strings.screens.home.repayments_due_today}", meta: "5 clients", amount: "₹11,500 (amber)", permission: [READ_LOAN], target: loanAccountList }
+      - { id: documents_missing, label: "{strings.screens.home.documents_missing}", meta: "2 clients · KYC", permission: [READ_DOCUMENT], target: clientList }
+    empty_state_id: all_caught_up_row
+    item_on_click:
+      action: open_attention_item
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens the filtered list behind the row (overdue loans, repayments due today, clients missing documents)."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: all_caught_up_row
+    type: info_row
+    testTag: home_all_caught_up
+    states: [no_meetings]
+    text: "{strings.screens.home.all_caught_up}"
+    description: "one positive line with a green check icon — never an empty box (IA rule 2)"
+
+  - id: waiting_for_approval
+    type: list
+    container: section
+    testTag: home_waiting_for_approval
+    states: [content, no_meetings, first_sync, sync_failed, offline]
+    title: "{strings.screens.home.waiting_for_approval}"
+    hidden_when: "nothing this user submitted is pending"
+    permission: [READ_LOAN]
+    description: "items this user submitted, each with who acts next and how long it has waited; a status chip at the end (Pending amber, Activation neutral)"
+    item_on_click:
+      action: open_submitted_item
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens the submitted loan or client to see its status."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: recent_clients
+    type: avatar_row
+    testTag: home_recent_clients
+    states: [content, no_meetings, first_sync, sync_failed, offline, error]
+    title: "{strings.screens.home.recent_clients}"
+    hidden_when: "no recent clients"
+    permission: [READ_CLIENT]
+    description: "up to 5 circular client photos (initials fallback) with first names, from the local recently-opened list"
+    item_on_click:
+      action: open_recent_client
+      target: clientDetail
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Reopens a recently viewed client."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: your_reports
+    type: list
+    container: section
+    testTag: home_your_reports
+    states: [content, report_viewer, no_meetings, first_sync, sync_failed, offline]
+    title: "{strings.screens.home.your_reports}"
+    permission: [READ_REPORT]
+    description: "up to 3 pinned reports; each row says 'Works offline' (green icon) or 'Needs network' (cloud-off icon); 'View all' only when more exist"
+    item_on_click:
+      action: open_report
+      target: runReports
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Runs the report; one that needs the network says so when offline instead of failing."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: create_fab
+    type: extended_fab
+    testTag: home_create
+    states: [content, no_meetings, first_sync, sync_failed, offline]
+    label: "{strings.screens.home.create}"
+    icon: add
+    hidden_when: "no create permission (CREATE_CLIENT, CREATE_LOAN, CREATE_SAVINGSACCOUNT, CREATE_GROUP)"
+    on_click:
+      action: open_create
+      target: all_actions_sheet
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Opens the create choices the user is allowed (new client, loan application, savings, group)."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  # ── Supervisor modules (the approved "Supervisor Home" frame) ──
+  - id: needs_your_action
+    type: list
+    container: section
+    testTag: home_needs_your_action
+    states: [supervisor]
+    title: "{strings.screens.home.needs_your_action}"
+    permission_any: ["*_CHECKER", CHECKER_SUPER_USER, APPROVE_LOAN, ACTIVATE_CLIENT]
+    description: "top 3 approvals, each with an inline Approve pill; 'View all 12' opens the inbox"
+    item_action:
+      id: approve_inline
+      label: "{strings.screens.home.approve}"
+      on_click:
+        action: approve_item
+        action_contract:
+          effect: call_api
+          library_refs: []
+          external_library_refs: [ktor]
+          description: "Approves the item after a confirmation that names it; the row leaves the list on success."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+    view_all:
+      label: "{strings.screens.home.view_all_count}"
+      on_click:
+        action: open_inbox
+        target: checkerInbox
         action_contract:
           effect: navigate
           library_refs: []
-          description: "Reopens a recently viewed client, group, centre or loan straight from home, so a field officer returning to the same record skips search."
-          action_contract_hash: "3ab1e9c597b1cc5c8f26d1139a91176b052a254b3e2d8dbde85180eb3749dcec"
-          action_contract_author: "claude-via-idea-plan-add"
-          action_contract_authored_at: "2026-10-26T16:30:00Z"
+          description: "Opens the full approvals inbox."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: supervisor_actions
+    type: action_grid
+    testTag: home_supervisor_actions
+    states: [supervisor]
+    title: "{strings.screens.home.supervisor_actions}"
+    description: "round icon buttons: Approve loans · Activate clients · Disburse · Branch reports · Transfer clients — each only with its permission"
+    item_on_click:
+      action: open_supervisor_action
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens the matching list or form for the supervisor action."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: branch_today
+    type: kpi_card
+    testTag: home_branch_today
+    states: [supervisor]
+    title: "{strings.screens.home.branch_today}"
+    permission: [READ_LOAN]
+    items:
+      - { key: collected, label: "{strings.screens.home.branch_collected}", demo: "82%", semantic: moneyPositive }
+      - { key: par30, label: "{strings.screens.home.branch_par30}", demo: "3.1%", semantic: moneyNegative }
+      - { key: officers, label: "{strings.screens.home.branch_officers}", demo: "5" }
+    interactive: false
+
+  - id: branch_reports
+    type: list
+    container: section
+    testTag: home_branch_reports
+    states: [supervisor]
+    title: "{strings.screens.home.nav_reports}"
+    permission: [READ_REPORT]
+    item_on_click:
+      action: open_report
+      target: runReports
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Runs the branch report."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  # ── Report viewer modules ──
+  - id: find_a_client
+    type: list
+    container: section
+    testTag: home_find_a_client
+    states: [report_viewer]
+    title: "{strings.screens.home.find_a_client}"
+    permission: [READ_CLIENT]
+    description: "recently opened clients as rows (initials avatar · name · centre · office · chevron); the search bar above finds others"
+    item_on_click:
+      action: open_client_read_only
+      target: clientDetail
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens the client read-only; no create or edit actions appear without permission."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  # ── Avatar menu ──
+  - id: avatar_menu
+    type: menu
+    testTag: home_avatar_menu
+    states: [avatar_menu]
+    header: { name: "session.user.displayName", meta: "username · office · tenant" }
+    items:
+      - id: menu_profile
+        label: "{strings.screens.home.action_profile}"
+        on_click: { action: open_profile, target: profile, action_contract: { effect: navigate, library_refs: [], description: "Opens the user's profile." } }
+      - id: menu_settings
+        label: "{strings.screens.home.action_settings}"
+        on_click: { action: open_settings, target: settings, action_contract: { effect: navigate, library_refs: [], description: "Opens Settings." } }
+      - id: menu_offline_sync
+        label: "{strings.screens.home.menu_offline_sync}"
+        on_click: { action: open_offline_sync, target: offlineSync, action_contract: { effect: navigate, library_refs: [], description: "Opens Offline sync." } }
+      - id: menu_path_tracking
+        label: "{strings.screens.home.menu_path_tracking}"
+        visible_when: "the build includes path tracking"
+        on_click: { action: open_path_tracking, target: pathTracker, action_contract: { effect: navigate, library_refs: [], description: "Opens path tracking." } }
+      - id: menu_help
+        label: "{strings.screens.home.menu_help}"
+        on_click: { action: open_help, action_contract: { effect: platform_call, library_refs: [], description: "Opens the product help site in the browser (AppOrgLinks product)." } }
+      - id: menu_sign_out
+        label: "{strings.screens.home.menu_sign_out}"
+        style: "error colour"
+        on_click: { action: sign_out, target: signin, action_contract: { effect: navigate, library_refs: [], description: "Opens the existing keep-or-clear sign-out dialog; after signing out, sign-in opens." } }
 
   - id: screen_error_retry
     type: error_state
@@ -477,52 +579,43 @@ components:
     subtitle: "{strings.screens.home.error_body}"
     label: "{strings.screens.home.retry}"
     on_click:
-      action: retry_all_cards
+      action: retry_all
       action_contract:
         effect: call_api
         library_refs: []
         external_library_refs: [ktor, store5]
-        description: "Retries every visible card's stream at once (forceFresh) from the combined error state, where all remote cards failed with nothing cached."
-        action_contract_hash: "cd78ef489f016d76e7f66a061df02192d9da23b4ba63dd82a001cf9b51608209"
+        description: "Retries every module's stream at once (forceFresh) when nothing loaded and nothing is cached."
         action_contract_author: "claude-via-idea-feature-enrich"
-        action_contract_authored_at: "2026-10-26T17:20:00Z"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
 
-  - id: card_error_retry
-    type: error_state
-    testTag: home_card_error
-    states: [partial_failure]
-    title: "{strings.screens.home.card_error}"
-    label: "{strings.screens.home.retry}"
-    source: "LocalScreenStateDefaults (per card)"
-    description: >
-      ONE compact inline row inside the failed card's body, under its header: error icon · message ·
-      "Retry" text button on the right. Never paired with a second banner, box or rewritten subtitle.
-    on_click:
-      action: retry_card
-      action_contract:
-        effect: call_api
-        library_refs: []
-        external_library_refs: [ktor, store5]
-        description: "Retries only the failed card's stream (forceFresh); the other cards keep their content."
-        action_contract_hash: "8d44c62ee2cffe449f19ff92937b448ccac16fe765e68b86a7633079f5da5165"
-        action_contract_author: "claude-via-idea-plan-add"
-        action_contract_authored_at: "2026-10-26T16:30:00Z"
+  - id: nav_bar
+    type: navigation
+    testTag: home_navigation
+    description: "role-derived sections from `navigation` — bar (compact), rail with labels + Create FAB (medium), permanent drawer with app-profile brand header (expanded)"
 
 # ──────────────── LAYOUT ────────────────
 layout:
-  order: [top_bar, header, collections_card, work_queue_card, meetings_card, portfolio_card, quick_actions, recent_card]
-  phone: "single column; portfolio tiles in a 2-column grid; quick actions in a 4-column grid"
-  tablet: "two columns: (collections, work queue, meetings) | (portfolio, quick actions, recent)"
-  # RULE-MOCKUP-RESPONSIVE-001 — window size classes (2026-11-28 redesign)
-  breakpoints:
-    compact: "< 600dp — top bar · greeting · single column in `order`; KPI grids stay 2-column; bottom navigation"
-    medium: "600–840dp — top bar + greeting full width; the `tablet` two-column split; navigation rail replaces the bottom bar"
-    expanded: "≥ 840dp — same split in a centred container capped near 1200dp, wider gutters; navigation rail"
-  card_style: "flat surface, 1dp outlineVariant hairline, 12dp radius, 16dp padding — no heavy shadows"
+  compact: "< 600dp — search bar, greeting, then the role's modules in one column; bottom navigation bar; extended Create FAB bottom-end"
+  medium: "600–1239dp — navigation rail at the start (Create FAB on top); content in two columns: start = greeting, Next stop, Your actions; end = Needs attention, Waiting for approval, Recent clients, Your reports"
+  expanded: "≥ 1240dp — permanent navigation drawer (brand header from app-profile, Create, sections); the same two columns in a container capped near 1200dp"
+  supervisor_two_columns: "start = greeting, Needs your action, Supervisor actions; end = Branch today, Reports"
+  report_viewer_two_columns: "start = Find a client; end = Your reports"
+  card_style: "flat tonal surfaces (surfaceContainerLow) with 24dp corners for the Next stop card; section lists are borderless rows with 40dp round icon tiles"
+
+# ──────────────── WHAT D4 REPLACES ────────────────
+replaces:
+  - { old: collections_card, new: "next_stop_card + greeting day line", contract: FR-DASH-01 }
+  - { old: work_queue_card, new: "needs_attention + waiting_for_approval (field officer); needs_your_action (supervisor)", contract: FR-DASH-02 }
+  - { old: meetings_card, new: next_stop_card, contract: FR-DASH-03 }
+  - { old: portfolio_card, new: "branch_today (supervisor); dropped from the field officer Home", contract: FR-DASH-04 }
+  - { old: quick_actions, new: "your_actions + all_actions_sheet", contract: FR-DASH-05 }
+  - { old: recent_card, new: "recent_clients (field officer) / find_a_client (read-only)", contract: FR-DASH-06 }
+  - { old: "top_bar (logo + MifosXDroid wordmark)", new: "search_bar with sync icon + avatar; no product name on Home (white-label)" }
+  - { old: partial_failure, new: "per-module cached content; the only Home alert is sync_failed" }
 
 # ──────────────── ACCESSIBILITY ────────────────
 a11y:
-  - "every count row announces label + count ('Loans awaiting approval, 4')"
+  - "each module title is a heading; list rows read label, meta and amount as one node"
   - "currency figures carry a contentDescription with the currency, never a bare number"
-  - "rows and tiles meet spacing.touchTargetMin (48dp)"
-  - "money semantics use LocalFinanceColors (moneyPositive / moneyNegative), not the brand primary (DESIGN.md §Money is not brand)"
+  - "the sync icon announces its state ('3 changes waiting to sync', 'Offline', 'Sync failed')"
+  - "touch targets ≥ 48dp; money semantics use LocalFinanceColors, not the brand primary"
