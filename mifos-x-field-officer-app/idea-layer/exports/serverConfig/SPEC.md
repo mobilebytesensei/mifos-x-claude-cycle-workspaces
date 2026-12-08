@@ -33,7 +33,7 @@ Profile). Switching while signed in signs out first and never loses changes that
 | Module | `feature/settings` (pinned — never `feature/serverConfig`) |
 | Route | `ServerConfigRoute(origin = signin \| onboarding \| settings \| profile)` |
 | Shell | top app bar (back + "Server"); no bottom nav |
-| Layout | one commonMain screen; compact list · medium 600dp column + side sheet · expanded list-detail |
+| Layout | one commonMain screen; compact list · medium 600dp column · expanded list-detail. Add/Edit server: full-screen sheet on compact (close × · title · Save pill in the header, no bottom actions); 560dp centred dialog with the same header from 600dp |
 | Design | Stitch project 7827654798820675169 — `mockups/serverConfig/stitch/` (10 states, 12 frames) |
 
 ## Screens (1)
@@ -97,7 +97,7 @@ Local writes: `updateServerConfig` (prefs), `saveOwnServer` / `deleteOwnServer` 
 | Delete own | server in use while signed in | refused with reason | delete_confirm | ServerConfigRepository |
 | Offline | no network | lists from cache, actions disabled | normal | NetworkMonitor |
 
-## Testing (19 scenarios)
+## Testing (20 scenarios)
 
 | ID | Scenario | Priority |
 |----|----------|----------|
@@ -108,6 +108,7 @@ Local writes: `updateServerConfig` (prefs), `saveOwnServer` / `deleteOwnServer` 
 | content_use_server_signed_out | Use applies the server and shows a snackbar | high |
 | empty_own_shows_illustration_and_add | Empty own servers: illustration, copy, Add server | medium |
 | offline_keeps_lists_and_disables_actions | Offline: cached lists, actions disabled | high |
+| add_form_is_full_screen_on_phones | Compact: full-screen sheet, close × and Save in the header, no bottom bar | high |
 | add_form_save_disabled_until_test | Save disabled until a test passes | high |
 | add_form_http_warning | http:// warning must be acknowledged | high |
 | test_passed_enables_save | Passing test enables Save | high |
@@ -119,4 +120,4 @@ Local writes: `updateServerConfig` (prefs), `saveOwnServer` / `deleteOwnServer` 
 | switch_confirm_signs_out | Switching signs out first | high |
 | switch_blocked_by_waiting_changes | Waiting changes block switching | high |
 | error_without_cache_shows_retry | Error card with Retry; own servers still listed | medium |
-| layout_wide_two_panes | Tablet column + side sheet; wide list-detail | medium |
+| layout_wide_two_panes | Tablet column; wide list-detail; form as a 560dp centred dialog | medium |

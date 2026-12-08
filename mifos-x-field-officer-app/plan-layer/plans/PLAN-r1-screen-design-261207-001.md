@@ -201,7 +201,8 @@ D2a (2h) was split out of D2 on 8 Dec, so server configuration gets its own cont
   - Loading uses the Mifos Lottie loader, not skeleton rows.
   - **Add server:** name, server URL (https by default), tenant ID. Port and API path sit under *Advanced* with the
     usual defaults. *Test connection* checks that the server answers as Mifos X and the tenant exists before Save
-    is enabled.
+    is enabled. On phones it is a full-screen sheet (review, 8 Dec): close × · *Add server* · *Save* in the header,
+    no bottom buttons. On tablets and wider it is a centred dialog with the same header.
   - **Demo instance:** *Try as {role}* (field officer, supervisor, …) fills the published demo sign-in for that role.
 - **Shown only with:** everyone. Opened from the *Server* link on sign-in (D2) and from Settings › Server. No
   permission code is needed; it is used before sign-in.

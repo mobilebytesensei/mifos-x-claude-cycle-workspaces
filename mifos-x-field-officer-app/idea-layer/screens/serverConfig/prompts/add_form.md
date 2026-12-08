@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 2029a3ab6ac0e2b62601487633ab946c740cb71ef743933d942c6df705c2cc93
+ui_yaml_sha: 83e52937fdae8c6ac524f5a6f37c33f7064cfe69a3a8571de060751a0cfeb790
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: 3b771d3623329dd6d1360a80b8788ac5d149293b6c537adac6b01e2267d7e275
+content_hash: c0845da42158f948c71b10387b8506bfd18f65f5adc8ace7e45227c8a8631858
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # serverConfig — add_form state
 
-> Auto-generated from screens/serverConfig/ui.yaml @ SHA 0f843fcc313f6f16
+> Auto-generated from screens/serverConfig/ui.yaml @ SHA af4bc278aa2c9192
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 > Composition split across section files (Stitch composes them by name).
