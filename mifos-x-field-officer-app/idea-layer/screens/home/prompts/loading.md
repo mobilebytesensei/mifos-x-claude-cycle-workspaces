@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # home — loading state
 
-> Auto-generated from screens/home/ui.yaml @ SHA a9c938af2f5ebdba
+> Auto-generated from screens/home/ui.yaml @ SHA 27493c4959d9c3a2
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 

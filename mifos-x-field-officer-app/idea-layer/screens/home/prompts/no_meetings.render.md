@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # home — no_meetings state
 
-> Auto-generated from screens/home/ui.yaml @ SHA e35b8fe2b4b2688d
+> Auto-generated from screens/home/ui.yaml @ SHA 2d2c3051679761c0
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 

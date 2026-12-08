@@ -3,7 +3,7 @@ ui_yaml_sha: f94f8881fb8313f687e1017491899ba70b71b048c11875881933daa3c359d70e
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: d7206d0ab2feb636770a981354240b493024de4f64e138c2abeca75f25b0bcb8
+content_hash: ee41956ccc7b1e5e962285c6a1136c8613be025b031ac25945112bf58ab50c0e
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # home — supervisor state
 
-> Auto-generated from screens/home/ui.yaml @ SHA 4eef4cdf28252dbb
+> Auto-generated from screens/home/ui.yaml @ SHA 73ef0f76cee16f1b
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -56,7 +56,7 @@ craft_rules_version: v1.5.0
 1. **search_bar** (#search_bar) — description: "M3 search bar (56dp pill, surfaceContainerHigh) at the top; trailing a sync icon with a count badge, then the 32dp circular avatar (photo, else initials). No app name or logo.", on_click: { action: open_search, target: search }
 2. **header** (#greeting) — title: "Good morning, %1$s"
 3. **bottom_sheet** (#all_actions_sheet) — title: "All actions", description: "full-height sheet (the approved 'All actions' frame): sections Collect money · Clients · Loans · Savings · Records, each a list row with a round icon, title and one-line purpose; only permitted actions; a closing note names the actions done by the supervisor"
-4. **list** (#needs_your_action) "Needs your action" — 8 items: "Collect", "Repayment", "Deposit", "New client", "Loan application", "Open savings", "Add note", "Upload document". Each item: top 3 approvals, each with an inline Approve pill; 'View all 12' opens the inbox
+4. **list** (#needs_your_action) "Needs your approval" — 8 items: "Collect", "Repayment", "Deposit", "New client", "Loan application", "Open savings", "Add note", "Upload document". Each item: top 3 approvals, each with an inline Approve pill; 'View all 12' opens the inbox
 5. **action_grid** (#supervisor_actions) "Supervisor actions" — 5 items: "Approve loans", "Activate clients", "Disburse", "Branch reports", "Transfer clients". Each item: round icon buttons: Approve loans · Activate clients · Disburse · Branch reports · Transfer clients — each only with its permission
 6. **kpi_card** (#branch_today) — title: "Branch today", items: [Collected, PAR30, Officers in field] (render EXACTLY these, in this order — do not rename, add, or drop any)
 7. **list** (#branch_reports) "Reports" — 1 items: "Branch collection summary"
