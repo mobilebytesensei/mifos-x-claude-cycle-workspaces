@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 83e52937fdae8c6ac524f5a6f37c33f7064cfe69a3a8571de060751a0cfeb790
+ui_yaml_sha: 0f723640545fd33405733b54f7031abf937da05d9b96f357f86ce030fc48432e
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: ca80731850aa4eda5894926df2264f10503994e5b5523ad9336ad7844286bcf6
+content_hash: ed106c9e7a2ec9fefb8eb373f160bd7d0cf320030a1edeb4c372f62bb4922f2b
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # serverConfig — loading state
 
-> Auto-generated from screens/serverConfig/ui.yaml @ SHA b055d98bf0e29494
+> Auto-generated from screens/serverConfig/ui.yaml @ SHA 1115f03ae1aaa322
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -47,7 +47,7 @@ craft_rules_version: v1.5.0
 
 ## Composition (top → bottom)
 1. **top_app_bar** (#top_app_bar) — title: "Server"
-2. **progress_overlay** (#loading_indicator)
+2. **shimmer** (#loading_skeleton)
 3. **section_header** (#demo_section_header) — text: "Try a demo", supporting: "Try the app with sample data. Shared with everyone — never enter real client information.", on_click: { action: toggle_demo_section }
 4. **text** (#demo_last_updated) — text: "Updated %1$s"
 5. **list_item** (#demo_instance_row) — content: "name, host · tenant, a 'Demo' badge, and the roles you can try as chips"
@@ -84,8 +84,8 @@ craft_rules_version: v1.5.0
 - outlined_button
 - outlined_text_field
 - overflow_menu
-- progress_overlay
 - section_header
+- shimmer
 - text
 - text_button
 - top_app_bar

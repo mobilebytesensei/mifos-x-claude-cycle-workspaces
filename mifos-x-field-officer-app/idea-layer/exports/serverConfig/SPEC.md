@@ -61,7 +61,8 @@ Profile). Switching while signed in signs out first and never loses changes that
 - http:// shows an unencrypted-connection warning that must be acknowledged; certificate failures are never retried insecurely.
 - Own servers store no username, password or token (FR-SRV-06).
 - Switching while signed in asks to sign out; refused while the offline outbox has waiting changes (FR-SRV-05).
-- Loading uses the Mifos Lottie `AppProgressIndicator` (never skeletons or an M3 circular indicator).
+- Loading is a server-list shimmer under the top app bar (NFR-PROG-02): the In use card block, a section label bar, three rows — from `RowLoadingShimmer` / `KptShimmerLoadingBox`. Never a spinner, an M3 indicator or the Mifos Lottie.
+- Test connection, Save and Sign out and switch run under the Mifos overlay (`AppProgressIndicatorOverlay`) — the app's one progress indicator (NFR-PROG-01); no spinner inside a button.
 - Known gap: the HTTP client does not yet read ServerConfig — blocks the D2a build (`ui.yaml#known_gaps`).
 
 ## API Endpoints (2)
@@ -97,11 +98,11 @@ Local writes: `updateServerConfig` (prefs), `saveOwnServer` / `deleteOwnServer` 
 | Delete own | server in use while signed in | refused with reason | delete_confirm | ServerConfigRepository |
 | Offline | no network | lists from cache, actions disabled | normal | NetworkMonitor |
 
-## Testing (20 scenarios)
+## Testing (21 scenarios)
 
 | ID | Scenario | Priority |
 |----|----------|----------|
-| loading_shows_lottie_not_blank | Lottie loader while the list loads, never a blank page | medium |
+| loading_shows_shimmer | App bar at once; server-list shimmer, no spinner or Lottie | medium |
 | content_own_servers_lead_demo_is_secondary | Your servers first; Try a demo collapsed below Add server | high |
 | content_lists_demo_instances_with_roles | Expanded demo rows with Try as chips per role | high |
 | content_try_as_fills_signin | Try as fills sign-in with the published demo sign-in | high |
@@ -111,6 +112,7 @@ Local writes: `updateServerConfig` (prefs), `saveOwnServer` / `deleteOwnServer` 
 | add_form_is_full_screen_on_phones | Compact: full-screen sheet, close × and Save in the header, no bottom bar | high |
 | add_form_save_disabled_until_test | Save disabled until a test passes | high |
 | add_form_http_warning | http:// warning must be acknowledged | high |
+| testing_uses_the_mifos_overlay | Test connection runs under the Mifos overlay; no in-button spinner | medium |
 | test_passed_enables_save | Passing test enables Save | high |
 | test_passed_then_edit_disables_save | Editing after a pass disables Save | high |
 | save_stores_no_password | Saved row has no credentials | high |

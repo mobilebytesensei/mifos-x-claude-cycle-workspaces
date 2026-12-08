@@ -124,8 +124,9 @@ The screen reads only local state; these are the calls the picker and the backgr
 States 01–06: white bordered 16dp cards on `#FAFAFB`; indigo only on Sync now and the selected chip; status
 colours waiting/synced/out-of-date/failed. D2 first run (07–09): the D1 system — indigo tonal band with the
 `first_run_ready_hero` illustration (phone), wider banner (tablet), split start pane (wide); filled Download now,
-text Later; progress card with the background line; paused notice with cloud_off. Whole-screen progress uses the
-Mifos Lottie, never an M3 circular indicator.
+text Later; progress card with the background line; paused notice with cloud_off. Loading is a section shimmer
+(NFR-PROG-02); the Mifos Lottie overlay is used only while data is submitted (NFR-PROG-01); the first-run download's
+determinate line is the one sanctioned exception (a measured download). Never an M3 circular indicator.
 
 ## Testing (21 scenarios)
 

@@ -24,7 +24,7 @@ design_tier_consumed: stitch          # RULE-UI-SOURCE-001 US9: Stitch > LLM pre
 > **Feature version**: 2.2 | **Contract version**: 2.0.0 | **Status**: approved (D2 MIFOSAC-858, D3 move MIFOSAC-859)
 
 Authenticates a field officer against the configured Fineract instance and establishes the session every other
-screen depends on. D2 (variant C): the app icon tile, "Sign in" and "{store.title} · {org.name}" from
+screen depends on. D2 (variant C): the app icon tile, "Sign in" and "{AppInfo.appDisplayName} · {AppInfo.orgName}" (identity.app_name · org.name; never store.title / a tagline) from
 `app-profile/app.yaml` lead (no server branding is read); a "Server" row under Sign in opens server configuration; offline, a first sign-in says it needs the server; the first sign-in on a device continues to
 Get ready for offline and then the app lock. D3: a signed-in officer never sees this screen — returning to the app
 opens the app lock; sign-in is reached after signing out, switching account, Forgot passcode or 5 wrong passcodes.
@@ -67,7 +67,8 @@ Safe areas: content pads system bars; the consent line is pinned 24dp above the 
 - Local rules first (username ≥ 4, password ≥ 6); a local failure never reaches the network or the counter.
 - Warn at 3 failures, pause sign-in at 5 (in-memory `LOCK_AFTER_ATTEMPTS`; the template's wipe at 10 is NOT armed).
 - The raw password is never persisted; the raw `base64EncodedAuthenticationKey` is stored ('Basic ' added on the wire).
-- Signing in shows the Mifos Lottie `AppProgressIndicatorOverlay` over the form (never an M3 indicator).
+- Signing in shows the Mifos Lottie `AppProgressIndicatorOverlay` over the form — the app's one progress indicator, used only while data is submitted (NFR-PROG-01); never an M3 indicator.
+- App name: identity.app_name stays "MifosXDroid", so the subtitle reads "MifosXDroid · Mifos Initiative" ("Mifos X Field Officer" is the repository / store title only).
 - Moved out (D3): biometric_ready + offline_passcode and their components → appLock (`ui.yaml#moved_out`).
 
 ## API Endpoints (1)

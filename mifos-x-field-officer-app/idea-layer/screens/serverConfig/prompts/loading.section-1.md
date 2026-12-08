@@ -4,7 +4,7 @@
 
 ## Composition (top → bottom, continued)
 1. **top_app_bar** (#top_app_bar) — title: "Server"
-2. **progress_overlay** (#loading_indicator)
+2. **shimmer** (#loading_skeleton)
 3. **section_header** (#demo_section_header) — text: "Try a demo", supporting: "Try the app with sample data. Shared with everyone — never enter real client information.", on_click: { action: toggle_demo_section }
 4. **text** (#demo_last_updated) — text: "Updated %1$s"
 5. **list_item** (#demo_instance_row) — content: "name, host · tenant, a 'Demo' badge, and the roles you can try as chips"

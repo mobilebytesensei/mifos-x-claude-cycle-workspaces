@@ -36,7 +36,7 @@ actions, the branch's numbers and branch reports. A read-only user sees Find a c
 | Entry point | yes — after sign-in / app lock / first-run download |
 | Shell | search bar (sync icon + avatar) at the top; M3 NavigationBar < 600dp · NavigationRail with labels + Create FAB 600–1239dp · permanent NavigationDrawer ≥ 1240dp |
 | Layout | one commonMain screen with M3 window size classes; one column on phones, two columns from 600dp |
-| White-label | no brand on phone/tablet Home; the wide drawer header shows the app-profile logo + store.title + org.name and the fixed "Powered by Mifos Initiative" at its foot (FR-BRAND-01/02) |
+| White-label | no brand on phone/tablet Home; the wide drawer header shows the app-profile logo + AppInfo.appDisplayName + AppInfo.orgName (identity.app_name / org.name — store.title is store-listing only) and the fixed "Powered by Mifos Initiative" at its foot (FR-BRAND-01/02) |
 | Design | Stitch project 7827654798820675169 — `mockups/home/stitch/d4-*` (export 13; every phone frame one responsive page) |
 
 ## Screens (1)
@@ -80,7 +80,9 @@ the foot. `design-system/app-shell.yaml` is aligned to `ui.yaml#navigation` as p
 - "Today" is the Fineract business date, never the device clock; amounts in the tenant currency.
 - Waiting for approval lists only what this user submitted; Needs your approval is the supervisor's office, newest first.
 - The only Home alert is sync failed (one line + Retry); offline changes only the sync icon; the first download shows one slim determinate row.
-- Loading is the Mifos Lottie (`AppProgressIndicatorOverlay`), never skeletons or an M3 indicator.
+- Loading is a Home-shaped shimmer (NFR-PROG-02): search bar, navigation and Create render at once; greeting bars, a Next stop card block, 8 action circles and list rows from the shared shimmer components (`KptShimmerLoadingBox`, `RowLoadingShimmer`, `CardLoadingSkeleton` — extend `HomeDashboardSkeleton`). Never a spinner, an M3 indicator or the Mifos Lottie.
+- The Mifos Lottie overlay (`AppProgressIndicatorOverlay`) is the app's one progress indicator, used only while data is submitted — inline Approve, Sign out (NFR-PROG-01). The first-sync row's thin determinate line is the one sanctioned exception (a measured download).
+- Brand on the wide drawer: `AppInfo.appDisplayName` over `AppInfo.orgName` — "MifosXDroid · Mifos Initiative" for the Mifos profile; no tagline.
 - Error (nothing cached, server unreachable): one block "Couldn't load your day" + Retry; Recent clients stay; no Create FAB.
 
 ## API Endpoints (13)
@@ -134,7 +136,7 @@ avatar_menu, approve_confirm.
 
 | ID | Scenario | Priority |
 |----|----------|----------|
-| loading_shows_lottie | Search bar + nav at once; Mifos Lottie centred | medium |
+| loading_shows_shimmer | Search bar + nav at once; Home-shaped shimmer, no spinner or Lottie | medium |
 | content_field_officer_six_modules | Greeting, day line and the six modules in order; nav + Create | high |
 | content_next_stop_card | Rampur Centre · 10:00; Start collection; Directions | high |
 | content_next_stop_without_location | No location → travel line and map absent | medium |
@@ -145,7 +147,7 @@ avatar_menu, approve_confirm.
 | content_reports_offline_marking | Works offline / Needs network; ≤3 rows | medium |
 | content_create_fab_hidden_without_create | No CREATE_* → no Create | medium |
 | supervisor_home | Rajesh greeting, top 3 approvals, branch numbers, no Collect/Create | high |
-| supervisor_inline_approve | Confirm names the loan; row leaves on success | high |
+| supervisor_inline_approve | Confirm names the loan; Mifos overlay while sending; row leaves on success | high |
 | report_viewer_home | Find a client + reports; nav Home · Clients · Reports | high |
 | no_meetings_and_all_caught_up | No meetings line; All caught up with green check | high |
 | first_sync_row | Slim determinate row 52 of 124; opens Offline sync | high |

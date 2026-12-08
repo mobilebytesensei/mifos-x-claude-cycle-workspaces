@@ -1,5 +1,15 @@
 # Idea Evolution Log — mifos-x-field-officer-app
 
+## 2026-12-08 — One progress indicator; shimmer for loading (/idea-plan-add requirement)
+- **What**: Submitting data (sign in, save, approve, collect, sign out…) shows one indicator only — the Mifos logo Lottie as an overlay (`AppProgressIndicatorOverlay`). Loading data never shows a spinner or the Lottie: it shows a shimmer skeleton shaped like the screen (existing `KptShimmerLoadingBox` / `RowLoadingShimmer` / `CardLoadingSkeleton`, as Home's dashboard skeleton already does). Home and Server configuration loading move from the Lottie to shimmer.
+- **Why**: operator 2026-12-08 — "keep progressbar along the whole application only one … wherever we need to submit data show this overlay and also loading data should be existing shimmer loading according to screen".
+- **Requirements**: NFR-PROG-01, NFR-PROG-02 added.
+- **Docset**: screens/home and serverConfig loading states re-enriched; Stitch frames "Home — Loading" and "Server — Phone · Loading" redrawn as shimmer; previews regenerated; re-approval.
+
+## 2026-12-08 — App name binding corrected (operator)
+- **What**: The in-app name is `identity.app_name` (`AppInfo.appDisplayName`, also the launcher name) = **MifosXDroid**; the organisation `org.name` (`AppInfo.orgName`). "Mifos X Field Officer" is the repository and store-listing title (`store.title`) only — never shown in the app; no tagline in the app. Supersedes the `store.title` binding in the white-label entry below.
+- **Requirements**: FR-SIGN-01, FR-BRAND-01, FR-BRAND-03 reworded.
+
 ## 2026-12-08 — White-label branding: replaceable product branding, fixed "Powered by Mifos Initiative" (/idea-plan-add requirement)
 - **What**: Every brand slot binds to the app profile — logo tile from `app-profile/icons/` (any shape, fitted in a 48dp tile), app name `store.title`, organisation `org.name`, each one line with ellipsis; nothing hard-codes Mifos as the product. A built-in "Powered by Mifos Initiative" credit — not read from the profile, not configurable, not removable — sits at the bottom of sign-in, the lock screen and set passcode, every onboarding page at every width (was wide screens only) and Settings › About. The launcher name (`app_name`, today MifosXDroid) is aligned with `store.title`. Designs are proven with a test partner profile (Banco Arin, long organisation name, wide wordmark) as well as the Mifos one.
 - **Why**: the app is white-label; the operator reviewed the approved Unlock frame and set the rule "Powered by Mifos Initiative is non-replaceable; only product branding can be changed" (2026-12-08).

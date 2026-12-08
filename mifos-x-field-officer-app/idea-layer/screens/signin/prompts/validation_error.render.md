@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: d9f04da51b24d8a74ee1e3dc019e1ea90d174317abdf07e3bb2d5e59390689dc
+ui_yaml_sha: fa9bd749194ff63ac948613e9a15b59c801e5eb1ec0ee6e3f21428aba1cdd0b0
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: d9694bfce6321f3f5c223be8e3bcdfab9ba0d84d4e9c6a12bce0eaeb3e75f2cb
+content_hash: f1e3394e466cec620456bc3485213564c62193f180ea06cce291c5506ac23aa9
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # signin — validation_error state
 
-> Auto-generated from screens/signin/ui.yaml @ SHA 64193134169ea1f3
+> Auto-generated from screens/signin/ui.yaml @ SHA 7a0b4009909c5384
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -41,7 +41,7 @@ craft_rules_version: v1.5.0
 ## Visual treatment (THIS SCREEN'S OWN brief — overrides the form archetype default; honor this hierarchy)
 - A calm, confident CREDENTIAL screen for a field worker: generous vertical rhythm, one clear primary action, nothing competing with it. This is the first screen of a banking tool — it should read as trustworthy and quiet, not playful.
 - D1 VISUAL SYSTEM (2026-12-08, D2): Google-style Material 3, flat tonal surfaces, indigo #4338CA primary, Outfit type, generous rounding (24dp cards, full-pill 56dp primary button) — the same system as the approved onboarding screens.
-- Vertical order (variant C, chosen 8 Dec): a left-aligned 56dp tonal tile with the app icon from app-profile/icons/, the headline 'Sign in', the one-line subtitle '{AppInfo.appDisplayName} · {AppInfo.orgName}' (app-profile/app.yaml identity.app_name · org.name — 'Mifos X Field Officer · Mifos Initiative'; never a tagline), then the two filled pill fields, then the full-width primary Sign in, then a 'Server' section with ONE Home-style list row (tenant 'mifos-bank-1' over host 'apis.mifos.community', chevron). A short legal consent line sits pinned at the bottom, and under it, centred, the small muted credit 'Powered by Mifos Initiative'. No server branding is read.
+- Vertical order (variant C, chosen 8 Dec): a left-aligned 56dp tonal tile with the app icon from app-profile/icons/, the headline 'Sign in', the one-line subtitle '{AppInfo.appDisplayName} · {AppInfo.orgName}' (app-profile/app.yaml identity.app_name · org.name — 'MifosXDroid · Mifos Initiative'; never a tagline), then the two filled pill fields, then the full-width primary Sign in, then a 'Server' section with ONE Home-style list row (tenant 'mifos-bank-1' over host 'apis.mifos.community', chevron). A short legal consent line sits pinned at the bottom, and under it, centred, the small muted credit 'Powered by Mifos Initiative'. No server branding is read.
 - WHITE-LABEL (FR-BRAND-01/02): the logo tile, app name and organisation are the PARTNER's product branding from app-profile — any logo shape fits inside the tile with padding (a wide wordmark sits smaller, never stretched), each name stays on one line with ellipsis. 'Powered by Mifos Initiative' is fixed: plain text, never a logo or link, present at every width, never replaced by the partner's name.
 - The SERVER LINK is quiet: body-small text in onSurfaceVariant with the tenant in primary and a small chevron — information first, an affordance second; it must never compete with Sign in.
 - Wide screens: split layout like the D1 onboarding — the start pane is a tonal panel with the D1 field-officer character (indigo saree, phone and shoulder bag) and the institution name; the end pane holds the form card.

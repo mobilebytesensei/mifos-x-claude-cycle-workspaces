@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 7793cfe208c1823ab8e7c4bf3fc89f146b7d68ebfb6dc433304a8c4519e066c6
+ui_yaml_sha: 2668f7f1b85856aff97129136786f55930e8266a7e99f678dc2d73526a6fa659
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: 5e37a6eacf5a7b18052986d7c3eea0348601f54d49d3b3abfe60e6f56a6f0b8e
+content_hash: f7ca3301d192675674113d03c711ed0e4f81c71994079e0d063af97d4c791c28
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # home — loading state
 
-> Auto-generated from screens/home/ui.yaml @ SHA fb6afb3eb8bbbef5
+> Auto-generated from screens/home/ui.yaml @ SHA a3c707a2590cc01b
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -48,7 +48,7 @@ craft_rules_version: v1.5.0
 ## Composition (top → bottom)
 1. **search_bar** (#search_bar) — description: "M3 search bar (tokens.spacing.value pill, surfaceContainerHigh) at the top; trailing a sync icon with a count badge, then the tokens.spacing.value circular avatar (photo, else initials). No app name or logo.", on_click: { action: open_search, target: search }
 2. **header** (#greeting) — title: "Good morning, %1$s"
-3. **progress** (#progress_lottie) — description: "core/ui AppProgressIndicator — the Mifos Lottie, centred"
+3. **shimmer** (#loading_skeleton) — description: "NFR-PROG-02 — loading data is a screen-shaped shimmer; never a spinner and never the Mifos Lottie (submit overlay only, NFR-PROG-01)"
 4. **bottom_sheet** (#all_actions_sheet) — title: "All actions", description: "full-height sheet (the approved 'All actions' frame): sections Collect money · Clients · Loans · Savings · Records, each a list row with a round icon, title and one-line purpose; only permitted actions; a closing note names the actions done by the supervisor"
 5. **navigation** (#nav_bar) — description: "role-derived sections from `navigation` — bar (compact), rail with labels + Create FAB (medium), permanent drawer with app-profile brand header (expanded)"
 
@@ -62,8 +62,8 @@ craft_rules_version: v1.5.0
 - bottom_sheet
 - header
 - navigation
-- progress
 - search_bar
+- shimmer
 
 ## Shell (app-shell resolved for this state)
 - Home: navigates to home
