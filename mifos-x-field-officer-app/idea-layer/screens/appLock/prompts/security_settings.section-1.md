@@ -3,7 +3,7 @@
 > Composition fragment. Compose into the parent (security_settings.md). DESIGN.md is the contract.
 
 ## Composition (top → bottom, continued)
-1. **image** (#brand_band) — description: "logo + ' · ' from app-profile/app.yaml, illustration at the end (compact band / medium banner / expanded start pane)"
+1. **image** (#brand_band) — description: "logo + ' · ' (app-profile/app.yaml identity.app_name · org.name; never a tagline / store.subtitle), illustration at the end (compact band / medium banner / expanded start pane)"
 2. **text** (#welcome_title) — title: "Welcome back, %1$s"
 3. **text** (#account_line) — value: "%1$s · %2$s"
 4. **button** (#unlock_button) — label: "Unlock with %1$s", on_click: { action: unlock_biometric }

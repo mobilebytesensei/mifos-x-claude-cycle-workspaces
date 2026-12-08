@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: bf3bdcc62794f1897a45c6e9b91829fe256731ecf4975971160bc49c760956de
+ui_yaml_sha: 06e767a7d61cc4a6069229e17c056ba810d33b1a9a46ae5d22e53a52c393c20f
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: bf32da3d251013e7161da17bc75700ece1ec5b284dc73f56a4dd0a06229d6086
+content_hash: 4a966c5d280cf868b1fca97e3c66b4b3d00d04a71ae562403c63edb9b218425c
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,7 +24,7 @@ craft_rules_version: v1.5.0
 
 # appLock — biometric_offer state
 
-> Auto-generated from screens/appLock/ui.yaml @ SHA eb66a16901503999
+> Auto-generated from screens/appLock/ui.yaml @ SHA f7d2a17275073282
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
@@ -51,7 +51,7 @@ craft_rules_version: v1.5.0
 - responsive: any multi-column region MUST be mobile-first and collapse to a single column at narrow/phone widths — never a fixed multi-column grid with no single-column fallback.
 
 ## Composition (top → bottom)
-1. **image** (#brand_band) — description: "logo + ' · ' from app-profile/app.yaml, illustration at the end (compact band / medium banner / expanded start pane)"
+1. **image** (#brand_band) — description: "logo + ' · ' (app-profile/app.yaml identity.app_name · org.name; never a tagline / store.subtitle), illustration at the end (compact band / medium banner / expanded start pane)"
 2. **text** (#powered_by) — text: "Powered by Mifos Initiative"
 3. **text** (#welcome_title) — title: "Welcome back, %1$s"
 4. **text** (#account_line) — value: "%1$s · %2$s"

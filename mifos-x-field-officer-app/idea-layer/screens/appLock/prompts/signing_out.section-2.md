@@ -3,6 +3,7 @@
 > Composition fragment. Compose into the parent (signing_out.md). DESIGN.md is the contract.
 
 ## Composition (top → bottom, continued)
+13. **text_button** (#forgot_passcode_link) — label: "Forgot passcode?", on_click: { action: forgot_passcode, target: signin }
 14. **text** (#biometric_offer_title) — title: "Unlock with %1$s?"
 15. **text** (#biometric_offer_body) — value: "Faster than typing your passcode. The passcode still works, and you can turn this off in Settings."
 16. **button** (#turn_on_biometric_button) — label: "Turn on", on_click: { action: enable_biometric, target: home }
