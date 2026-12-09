@@ -1,7 +1,7 @@
 # template_meta
 # template_version: "2.86.5"
 # template_path: "workspaces/mifos-x/mifos-x-field-officer-app/server-layer/endpoints/centers.md"
-# last_modified: "2026-03-20"
+# last_modified: "2026-12-09"
 
 # Centers API
 
@@ -45,6 +45,16 @@
 ### GET /centers/{centerId}/accounts
 
 **Purpose:** Get center accounts
+
+### GET /datatables/centre_pinpoint_location/{centerId}
+
+**Purpose:** Get the centre's saved meeting place (Home's distance, route thumbnail and Directions). The datatable must
+be registered on the tenant — see [datatables.md → centre_pinpoint_location](datatables.md#centre_pinpoint_location).
+
+### POST /centers/{centerId}?command=generateCollectionSheet
+
+**Purpose:** Generate the centre's collection sheet for a meeting (`calendarId`, `transactionDate`). Home's Next stop
+sums its rows for that centre's own amount due and client count.
 
 ---
 

@@ -48,12 +48,12 @@ feature_profile:                # STEP 5.PROFILE 2026-10-26 — re-derived from 
 roles:
   field_officer:
     detected_by: "READ_COLLECTIONSHEET or a staff-linked loan officer"
-    modules: [next_stop_card, your_actions, needs_attention, waiting_for_approval, recent_clients, your_reports]
+    modules: [next_stop_card, your_actions, needs_attention, waiting_for_approval, portfolio, recent_clients, your_reports]
     navigation: [home, clients, collect, inbox, reports]
     create_fab: true
   supervisor:
     detected_by: "any *_CHECKER or CHECKER_SUPER_USER, or APPROVE_LOAN / ACTIVATE_CLIENT"
-    modules: [needs_your_action, supervisor_actions, branch_today, branch_reports]
+    modules: [needs_your_action, supervisor_actions, branch_today, portfolio, branch_reports]
     navigation: [home, clients, inbox, reports]
     create_fab: false
   report_viewer:
@@ -75,7 +75,7 @@ state_detail:
   - id: content
     kind: content
     role: field_officer
-    components: [search_bar, greeting, next_stop_card, your_actions, needs_attention, waiting_for_approval, recent_clients, your_reports, create_fab, nav_bar]
+    components: [search_bar, greeting, next_stop_card, your_actions, needs_attention, waiting_for_approval, portfolio, recent_clients, your_reports, create_fab, nav_bar]
     demo_data: &fo_demo
       firstName: "Asha"
       dayLine: "Tue 6 Dec · 3 meetings · ₹1,24,500 due"
@@ -84,12 +84,13 @@ state_detail:
   - id: supervisor
     kind: content
     role: supervisor
-    components: [search_bar, greeting, needs_your_action, supervisor_actions, branch_today, branch_reports, nav_bar]
-    note: "the approved 'Supervisor Home' frame, unchanged"
+    components: [search_bar, greeting, needs_your_action, supervisor_actions, branch_today, portfolio, branch_reports, nav_bar]
+    note: "the approved 'Supervisor Home' frame plus the portfolio card (office scope); officers in field moved to MIFOSAC-893"
     demo_data:
       firstName: "Rajesh"
       dayLine: "Tue 6 Dec · Sitapur Branch · 12 pending approvals"
-      branch: { collected: "82%", par30: "3.1%", officersInField: 5 }
+      branch: { collected: "82%", par30: "3.1%" }
+      portfolio: { title: "Branch portfolio", outstanding: "₹1,96,00,000", par: "3.1%", activeLoans: 1240, inArrears: 38, clients: 1105 }
   - id: report_viewer
     kind: content
     role: report_viewer
@@ -269,9 +270,15 @@ components:
     title: "{strings.screens.home.next_stop}"
     fields:
       - { key: title, text: "{strings.screens.home.next_stop_title}", from: "meeting.entityName · meeting.time" }
-      - { key: travel, text: "{strings.screens.home.next_stop_travel}", from: "distance · travel minutes (location permission; hidden without it)" }
-      - { key: due, text: "{strings.screens.home.next_stop_due}", from: "collectionSheet.totalDue (tenant currency, amber) · clients" }
-    map_thumbnail: "a small route thumbnail at the end (map tile + pin); hidden without location"
+      - { key: travel, text: "{strings.screens.home.next_stop_travel}", from: "straight-line distance (km, one decimal) from the phone's last-known fix to the centre's saved place; hidden without location permission or without a saved place. Travel minutes are NOT shown — they need a routing service (decided 2026-12-09)" }
+      - { key: due, text: "{strings.screens.home.next_stop_due}", from: "the meeting centre's OWN collection sheet (POST centers/{id}?command=generateCollectionSheet with its meeting calendar; cached) — total due (tenant currency, amber) · clients with something due; not the whole day's (gap closed 2026-12-09)" }
+    map_thumbnail: "a small drawn route thumbnail at the end (the frame's illustration: streets, route, amber pin — no map tile or map service); shown only when the centre has a saved place; tapping it opens Directions"
+    centre_place:
+      source: "datatable centre_pinpoint_location — apptable m_center, multi-row, link column center_id; columns place_id, place_address, latitude, longitude (client_pinpoint_location's) — GET datatables/centre_pinpoint_location/{centerId}"
+      registration: "server-layer/endpoints/datatables.md#centre_pinpoint_location (POST /datatables payload); registered on sandbox.mifos.community tenant default 2026-12-09"
+      cache: "store centerGetCentrePinpointLocations (24h), downloaded with the centre by Offline sync; a tenant without the datatable answers 404 → no place"
+      when_absent: "no distance, no thumbnail, no Directions"
+      decided: "2026-12-09 (operator: new centre datatable)"
     actions:
       - id: start_collection
         type: button
@@ -322,7 +329,7 @@ components:
       - { id: act_new_client, label: "{strings.screens.home.qa_new_client}", icon: person_add, permission: [CREATE_CLIENT], target: createNewClient }
       - { id: act_loan_application, label: "{strings.screens.home.act_loan_application}", icon: request_quote, permission: [CREATE_LOAN], target: loanApplication }
       - { id: act_open_savings, label: "{strings.screens.home.act_open_savings}", icon: account_balance_wallet, permission: [CREATE_SAVINGSACCOUNT], target: savingsAccountCreate }
-      - { id: act_add_note, label: "{strings.screens.home.act_add_note}", icon: edit_note, permission: [CREATE_NOTE], target: addNote }
+      - { id: act_add_note, label: "{strings.screens.home.act_add_note}", icon: edit_note, permission: [CREATE_CLIENTNOTE], target: addNote }
       - { id: act_upload_document, label: "{strings.screens.home.act_upload_document}", icon: upload_file, permission: [CREATE_DOCUMENT], target: documents }
     item_on_click:
       action: open_action
@@ -361,7 +368,14 @@ components:
     items:
       - { id: overdue_followups, label: "{strings.screens.home.overdue_followups}", meta: "7 loans", amount: "₹38,200 (error colour)", permission: [READ_LOAN], target: loanAccountList }
       - { id: repayments_due_today, label: "{strings.screens.home.repayments_due_today}", meta: "5 clients", amount: "₹11,500 (amber)", permission: [READ_LOAN], target: loanAccountList }
-      - { id: documents_missing, label: "{strings.screens.home.documents_missing}", meta: "2 clients · KYC", permission: [READ_DOCUMENT], target: clientList }
+      - { id: documents_missing, label: "{strings.screens.home.documents_missing}", meta: "2 clients · KYC", permission: [READ_DOCUMENT, READ_CLIENT], target: missingKycClientList }
+    documents_missing_rule: >-
+      the officer's ACTIVE clients (staffId; the office's for a user who is no loan officer) whose downloaded identifier
+      list is empty — read from the device only (clientGetClient + clientGetClientListIdentifiers cache rows written by
+      Offline sync; store dashboardMissingKyc, CACHE_ONLY), so it works offline; a client whose identifiers were never
+      downloaded is not counted. The row opens the list of those clients; a row there opens the client. Decided
+      2026-12-09 (operator: no KYC identifier).
+    officers_in_field: "left out of Release 1 (decided 2026-12-09)"
     empty_state_id: all_caught_up_row
     item_on_click:
       action: open_attention_item
@@ -388,6 +402,7 @@ components:
     hidden_when: "nothing this user submitted is pending"
     permission: [READ_LOAN]
     description: "items this user submitted, each with who acts next and how long it has waited; a status chip at the end (Pending amber, Activation neutral)"
+    waited: "days from timeline.submittedOnDate to the business date ('· N days', '· today' at 0); omitted when the server gives no date"
     item_on_click:
       action: open_submitted_item
       action_contract:
@@ -422,7 +437,15 @@ components:
     states: [content, report_viewer, no_meetings, first_sync, sync_failed, offline]
     title: "{strings.screens.home.your_reports}"
     permission: [READ_REPORT]
+    permission_note: >-
+      READ_REPORT alone runs nothing: Fineract checks each report's own READ_<report name> (or REPORTING_SUPER_USER)
+      when it runs, so a row is listed only with that, and the module is hidden when no report qualifies. Checked
+      against the mifos-bank-1 roles 2026-12-10: four hold READ_REPORT but none holds a single report's permission.
     description: "up to 3 pinned reports; each row says 'Works offline' (green icon) or 'Needs network' (cloud-off icon); 'View all' only when more exist"
+    as_built: >-
+      Fineract has no report pins, so the first 3 runnable reports (READ_<report> each) are listed. A report run always
+      goes to the server (nothing is cached), so no row is ever 'Works offline'; while offline every row says 'Needs
+      network', online no line is drawn (2026-12-09).
     item_on_click:
       action: open_report
       target: runReports
@@ -459,6 +482,19 @@ components:
     title: "{strings.screens.home.needs_your_action}"
     permission_any: ["*_CHECKER", CHECKER_SUPER_USER, APPROVE_LOAN, ACTIVATE_CLIENT]
     description: "top 3 approvals, each with an inline Approve pill; 'View all 12' opens the inbox"
+    row_content: >-
+      from the maker-checker queue's own fields (clientName, clientId, loanId, savingsAccountNo; stored in
+      checker_tasks since DB 22): a loan → "{product} {amount}" / "{client} · By {maker}" (product and amount from the
+      submitted loans, READ_LOAN); a client → "New client · {name}" / "KYC verified · By {maker}" when the client has an
+      identifier (READ_CLIENTIDENTIFIER), else "By {maker}"; a savings account → "Savings · {client}" /
+      "{accountNo} · By {maker}". Server names in capitals are shown in name case. madeOnDate is read as fractional
+      epoch seconds or epoch milliseconds (the gateway sends seconds; the queue failed to decode before 2026-12-10).
+    long_data_rules:   # apply to every Home list row, not only this one
+      source: "Stitch 'Supervisor Home — Real data' + 'Home — Real data' (2026-12-10), copies of the approved frames with the mifos-bank-1 gateway's own data"
+      titles: "wrap at word boundaries to at most two lines, ellipsis only past line two; never squeezed, never broken mid-word"
+      amounts: "more than one currency stacks right-aligned, one per line, in the trailing slot"
+      amount_with_word: "an amount stays on one line with its word ('MX$4,480 due')"
+      roles: "no role is named in copy: 'Pending approval', 'Pending activation'; the All actions footer says the user lacks the permissions, not who has them"
     item_action:
       id: approve_inline
       label: "{strings.screens.home.approve}"
@@ -507,8 +543,68 @@ components:
     items:
       - { key: collected, label: "{strings.screens.home.branch_collected}", demo: "82%", semantic: moneyPositive }
       - { key: par30, label: "{strings.screens.home.branch_par30}", demo: "3.1%", semantic: moneyNegative }
-      - { key: officers, label: "{strings.screens.home.branch_officers}", demo: "5" }
     interactive: false
+    moved_out: "Officers in field moved to MIFOSAC-893 (2026-12-10): needs path tracking per officer, out of Home's scope"
+
+  - id: portfolio
+    type: risk_bar_card
+    testTag: home_portfolio
+    states: [content, supervisor, no_meetings, offline]
+    title: "{strings.screens.home.portfolio}"            # "Your portfolio" (own loans) or "Branch portfolio" (the office)
+    scope: >-
+      decided by permissions and data, never by a role name: the office's book ("Branch portfolio"; R_officeId = user
+      office, R_loanOfficerId = -1) for whoever decides on others' work (a *_CHECKER right, APPROVE_LOAN or
+      ACTIVATE_CLIENT — the same test as Branch today) or has no staff record; otherwise the user's own book
+      ("Your portfolio"; R_loanOfficerId = their staff id)
+    placement: >-
+      after the lists to act on: below Waiting for approval, and below Branch today when that shows (as built
+      2026-12-10; the first pick was after Needs attention — moved so a status card does not split two to-do lists)
+    as_built: >-
+      2026-12-10: the report runs once per currency code of the user's active loans (the report prints only the symbol,
+      "$" for both MXN and USD); rows of child offices in one currency are added up. Device-verified on mifos-bank-2
+      (administrator, report: KES / US$ / MX$ blocks, opens the report) and the mifos-bank-1 gateway (fieldofficer,
+      no report permission: same figures as the report, "From downloaded loans", not clickable)
+    source:
+      primary: >-
+        GET /v1/runreports/Active Loans - Summary?genericResultSet=true&R_officeId&R_loanOfficerId&R_currencyId=-1
+        &R_fundId=-1&R_loanProductId=-1&R_loanPurposeId=-1&R_parType=1 — one server aggregate over the whole book (the
+        loan list is paged: 1,249 loans on mifos-bank-1). Columns used: No. of Clients, No. Active Loans, No. of Loans in
+        Arrears, Principal Outstanding, Principal Overdue, Portfolio at Risk %; one row per office and currency
+      fallback: >-
+        without the report permission but with READ_LOAN: computed from the loans Home already caches (active loans of
+        the scope; outstanding and overdue principal from each loan's summary) and marked "From downloaded loans"
+      api_reference: "mifos-bank-1 Swagger (fineract.json 1.17.0-SNAPSHOT), checked 2026-12-10: GET /v1/loans has no officer filter; runreports takes R_officeId and R_loanOfficerId"
+    permission_any: ["READ_Active Loans - Summary", REPORTING_SUPER_USER, READ_LOAN]
+    permission_note: >-
+      Fineract checks READ_Active Loans - Summary when the report runs; READ_REPORT is not enough. On mifos-bank-1
+      (2026-12-10) both test roles get 403, and the test users have no staff record, so they see the office scope from
+      downloaded loans until the role and staff link are set on the server.
+    decided: "2026-12-10 in chat — content 'size + health', placement after Needs attention, component 'risk bar card'"
+    content: >-
+      size and health only, nothing Needs attention already shows (no overdue amount, no loans in arrears). One block per
+      currency: outstanding principal (left, title-medium) and PAR % (right, due colour); under them a thin bar the full
+      card width, filled at (100 - PAR)% in primary and the rest in the error-container tone, labelled 'at risk' once
+    items:
+      - { key: outstanding, label: "{strings.screens.home.portfolio_outstanding}", demo: "MX$1,958,790 / US$5,938", semantic: neutral }
+      - { key: par, label: "{strings.screens.home.portfolio_at_risk}", demo: "52.4% / 57.0%", semantic: moneyNegative }
+    footer: "{activeLoans} active loans · {clients} clients · Updated {time}"   # counts summed across currencies (they are counts, not money)
+    rules:
+      - "amounts never summed across currencies: one line per currency, stacked right-aligned (long_data_rules.amounts)"
+      - "PAR is overdue principal over outstanding principal, one decimal, PER CURRENCY (a ratio of amounts), stacked like the amounts: 'MX$ 52.4%' / 'US$ 57.0%'"
+      - "both currencies print '$' on Fineract (displaySymbol); the prefix comes from the currency code (MXN → MX$, USD → US$). mifos-bank-1 2026-12-10: 53 active MXN loans, 7 active USD"
+      - "the two grid columns are equal width with ≥16dp between them; a long amount wraps, never runs into the next column"
+      - "no active loans in scope → one line 'No active loans' (IA rule 3), never an empty card"
+      - "offline → last fetched figures with 'Updated {time}'; never fetched → hidden"
+    stitch_frame: "Home — Real data (portfolio card added 2026-12-10)"
+    item_on_click:
+      action: open_portfolio_report
+      target: runReports
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens Active Loans - Summary for the same scope when the report is permitted; otherwise the card is not clickable."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-10T00:00:00Z"
 
   - id: branch_reports
     type: list
