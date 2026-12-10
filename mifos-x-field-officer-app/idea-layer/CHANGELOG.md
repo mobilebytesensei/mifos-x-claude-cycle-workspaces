@@ -1,5 +1,11 @@
 # Idea Evolution Log — mifos-x-field-officer-app
 
+## 2026-12-10 — D12/D13: Collect redesign (/idea-evolve → /idea-plan-add enhance individualCollectionSheet)
+- **What**: Collect opens on a Today list (meetings today, individual clients due, amounts per currency, N of M visited); a collection run lists people, each blank until Paid in full / Part… / Not paid; part or non-cash payments go in one sheet; meetings record attendance; Review shows per-currency totals and short payments; Save tries the server first and keeps the collection on the phone only when the network fails, regenerating the sheet before a late send so nothing posts twice; a receipt to share at the end.
+- **Why**: D12 + D13 (MIFOSAC-868/869). The 2026-12-10 audit found every loan pre-filled at its full due (one Submit posts all), saves impossible offline, currencies added together, rows per loan, and a back-office form as the start; the operator chose Today list, blank + one tap, inline chips with a details sheet, and "try online, then local".
+- **Requirements**: FR-COL-01..08 added (FR-011 is the as-built v1).
+- **Docset**: screens/individualCollectionSheet imported as built the same day (with the audit), now enrich_staleness: stale → /idea-feature-enrich individualCollectionSheet; Stitch frames for review next.
+
 ## 2026-12-08 — D5: global search (/idea-evolve → /idea-plan-add enhance search)
 - **What**: Search opens from Home's search bar, focused, with recent searches and recently opened records before typing. Type chips (All · Clients · Groups · Centres · Loans · Savings) appear only for types the user can read. It searches as you type after 2 characters; results from data on the device show at once and server results join. Results are grouped by type (header + count, up to 3, See all) with name, account number, parent and a status chip. Offline it searches the device; a server error keeps device results with Retry. The Exact match checkbox and the create FAB are removed; tablet and wide use a 720dp column.
 - **Why**: D5 (MIFOSAC-861) of the Release 1 screen design plan; the operator chose search as you type and removing Exact match and the FAB (8 Dec).

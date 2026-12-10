@@ -15,7 +15,7 @@
 | 4 | center | — | P0 | — | v1 | ✅ | ✅ | — |
 | 5 | checker-inbox-task | — | P0 | — | v1 | ✅ | ✅ | — |
 | 6 | client | — | P0 | — | v1 | ✅ | ✅ | — |
-| 7 | collectionSheet | — | P0 | — | v1 | ✅ | ✅ | — |
+| 7 | collectionSheet | — | P0 | — | v1 | ✅ | ✅ | v1 as built; screens/individualCollectionSheet imported 2026-12-10 (as built + audit) · enhanced 2026-12-10 (D12/D13 MIFOSAC-868/869 — Today list, people not loans, blank + one-tap Paid, part-payment sheet, attendance, review per currency, save online first then on the phone, receipt — FR-COL-01..08) · enrich_staleness: stale |
 | 8 | data-table | — | P0 | — | v1 | ✅ | ❌ | — |
 | 9 | document | — | P0 | — | v1 | ✅ | ✅ | — |
 | 10 | groups | — | P0 | — | v1 | ✅ | ✅ | — |
