@@ -1,10 +1,13 @@
-# syncAndDrafts — UI contract. IMPORTED from source by /idea-feature-import 2026-12-08 (as built).
-# Labels reference the shipped composeResources keys (label_ref → feature/settings strings.xml).
+# syncAndDrafts — UI contract. D6 (MIFOSAC-862) "Sync & offline panel", enriched 2026-12-11 over the as-built
+# import of 2026-12-08. Three surfaces: the Sync & offline sheet (NEW, opened from Home's sync icon), Sync & drafts
+# (restyled), Conflict (restyled, was a section). All three are fork-owned in feature/offlinesync; the template's
+# feature/settings SyncAndDraftsScreen stays untouched (docs.yaml#decisions fork-owned-surfaces).
+# New strings are feature/offlinesync keys (label_ref); text is the English value.
 
 schema_version: "3.1"
 screen_id: syncAndDrafts
-name: Sync & Drafts
-status: imported
+name: Sync & offline
+status: enriched
 archetype: list_screen
 
 shell:
@@ -14,7 +17,7 @@ shell:
   drawer_accessible: false
   top_app_bar:
     title_source: screen
-    title_ref: feature_settings_sync_drafts_title     # "Sync & Drafts"
+    title_ref: feature_offlinesync_d6_drafts_title            # "Sync & drafts"
     leading: back
     trailing_actions: []
 
@@ -22,170 +25,430 @@ feature_profile:
   combo_id: local_list_actions
   facets: [content, local, offline]
   archetype: screen-content
-  store_archetype: OFFLINE_LOCAL_ONLY       # DraftInventory.observeAll + ConflictInbox.observePending — local outbox tables
+  store_archetype: OFFLINE_LOCAL_ONLY       # DraftInventory.observeAll + ConflictInbox.observePending + OfflineSyncRepository
   recipe_ref: CORE_STORE.md
   heal: auto
 
+business_logic:
+  kind: processor
+  description: >-
+    Folds four local sources into one sync picture: the submit outbox (DraftInventory rows PENDING / RETRYING /
+    FAILED), the conflict inbox, the offline-download records and job (OfflineSyncRepository), and connectivity. It
+    derives the headline (failed beats offline beats downloading beats sending beats waiting beats sent), the last
+    time the outbox emptied, the three rows the sheet previews (failed first, then sending, then waiting, newest
+    first), whether the offline data is stale against the refresh setting, and whether free space is below the
+    low-storage threshold. No server reads; Sync now / Retry / Download hand work to the existing syncer and
+    download engine.
+  rules:
+    - id: headline_priority
+      rule: "failed > 0 → couldn't_send · offline → offline · download running → downloading · outbox sending → sending · waiting > 0 → waiting · else → all_sent"
+    - id: preview_rows
+      rule: "the sheet shows at most 3 outbox rows: FAILED first, then sending (RETRYING), then PENDING; newest first inside each; See all (N) counts every row"
+    - id: conflicts_row
+      rule: "pending conflicts collapse to one row in the sheet ('N changes also edited on the server — Review'); each conflict is resolved on the Conflict screen"
+    - id: last_sent
+      rule: "last sent = the time the outbox last became empty after a send (NEW: recorded by the syncer); hidden until the first send"
+    - id: stale_download
+      rule: "offline data is stale when the newest refreshedAtMs is older than RefreshSettings.maxAgeMs (MANUAL → 24 h); stale shows the 'download again before going out' note"
+    - id: low_storage
+      rule: "low storage when free space on the device is under 200 MB (NEW: platform free-space reader); shown as a banner, never blocks"
+    - id: offline_gating
+      rule: "Sync now, Retry, Keep mine and Download need a connection; offline they are disabled with the 'No connection' hint — everything else works offline"
+    - id: own_work_only
+      rule: "every row is this device's own outbox / conflict entry; download choices list only records the user can read (READ_CENTER / READ_GROUP / READ_CLIENT), as offlineSync does"
+
 # ──────────────── STATES ────────────────
-states: [loading, content, empty, discard_confirm]
-initial_state: loading
+# sheet_* = the Sync & offline sheet; drafts_* = Sync & drafts; conflict_* = Conflict.
+states:
+  - sheet_all_sent
+  - sheet_waiting
+  - sheet_sending
+  - sheet_offline
+  - sheet_failed
+  - sheet_downloading
+  - sheet_low_storage
+  - drafts_loading
+  - drafts_content
+  - drafts_empty
+  - discard_confirm
+  - conflict_content
+  - conflict_use_server_confirm
+initial_state: sheet_all_sent
 
 state_detail:
-  - id: loading
-    components: [loading_indicator]
-    note: "before the first DraftInventory emission; source uses an M3 circular indicator (known finding)"
-  - id: content
-    components: [conflict_section, failed_section, syncing_section, drafts_section, prune_button]
-    note: "sections render only when non-empty, in this order: Sync conflicts · Failed · Syncing · Drafts; each header shows its count"
-  - id: empty
-    components: [empty_state]
-    note: "no drafts, nothing syncing or failed, and no conflicts"
+  - id: sheet_all_sent
+    components: [sync_sheet, sheet_status, sheet_sync_now, sheet_offline_data]
+    note: "headline 'Everything is sent' + 'Last sent 10:42'; waiting section hidden"
+  - id: sheet_waiting
+    components: [sync_sheet, sheet_status, sheet_sync_now, sheet_waiting_rows, sheet_see_all, sheet_offline_data]
+    note: "'3 changes waiting to send'; preview rows with Waiting chips"
+  - id: sheet_sending
+    components: [sync_sheet, sheet_status, sheet_sync_now, sheet_waiting_rows, sheet_see_all, sheet_offline_data]
+    note: "'Sending 2 of 5…'; Sync now becomes a progress label; rows show Sending chips"
+  - id: sheet_offline
+    components: [sync_sheet, sheet_status, sheet_sync_now, sheet_waiting_rows, sheet_see_all, sheet_offline_data]
+    note: "'You're offline — changes stay on this phone and send when you're back'; Sync now / Retry / Download disabled with 'No connection'"
+  - id: sheet_failed
+    components: [sync_sheet, sheet_status, sheet_sync_now, sheet_waiting_rows, sheet_conflicts_row, sheet_see_all, sheet_offline_data]
+    note: "'2 changes couldn't be sent'; failed rows first with the server's message and Retry; conflicts row when any"
+  - id: sheet_downloading
+    components: [sync_sheet, sheet_status, sheet_sync_now, sheet_offline_data, download_progress]
+    note: "offline data shows 'Downloading 34 of 120…', a progress bar and Cancel"
+  - id: sheet_low_storage
+    components: [sync_sheet, low_storage_banner, sheet_status, sheet_sync_now, sheet_offline_data]
+    note: "amber banner above the status; downloads still allowed"
+  - id: drafts_loading
+    components: [drafts_shimmer]
+    note: "screen-shaped shimmer (section header + 3 row skeletons), replaces the M3 circular indicator"
+  - id: drafts_content
+    components: [attention_section, sending_section, saved_section, prune_button]
+    note: "sections only when non-empty, in this order; each header shows its count"
+  - id: drafts_empty
+    components: [drafts_empty_state]
   - id: discard_confirm
     components: [discard_dialog]
+  - id: conflict_content
+    components: [conflict_header, conflict_diff, conflict_actions]
+  - id: conflict_use_server_confirm
+    components: [use_server_dialog]
 
-visual_assets: []
+visual_assets: []   # icons only (Material Symbols); no illustration — the empty state uses an icon
 
 # ──────────────── COMPONENTS ────────────────
 components:
+  # ── Home sync icon (lives in feature/home HomeTop; spec'd here because it opens this feature) ──
+  - id: sync_icon
+    type: icon_button
+    host: home.search_bar.sync_icon
+    testTag: home_sync_icon
+    variants:
+      all_sent:    { icon: cloud_done,     tint: onSurfaceVariant, cd_ref: feature_home_d4_sync_cd_synced }
+      waiting:     { icon: cloud,          badge: count,           cd_ref: feature_home_d4_sync_cd_waiting }
+      sending:     { icon: cloud_upload,   motion: "arrow rises, 1.2 s loop", cd_ref: feature_offlinesync_d6_icon_cd_sending, text: "Sending changes" }
+      offline:     { icon: cloud_off,      tint: finance.urgencyToday, cd_ref: feature_home_d4_sync_cd_offline }
+      failed:      { icon: cloud,          badge: red_dot,         cd_ref: feature_home_d4_sync_cd_failed }
+      downloading: { icon: cloud_download, ring: progress,         cd_ref: feature_offlinesync_d6_icon_cd_downloading, text: "Downloading for offline" }
+    priority: [failed, offline, downloading, sending, waiting, all_sent]
+    on_click:
+      action: open_sync_sheet
+      target: sheet_all_sent
+      note: "was: HomeNavigation.OfflineSync → navigateToOfflineSync"
+      action_contract: { effect: navigate, library_refs: [], description: "Opens the Sync & offline sheet over Home: a bottom sheet on phones, a side sheet on tablet and wide." }
+
+  # ── Sync & offline sheet ──
+  - id: sync_sheet
+    type: bottom_sheet
+    testTag: sync_sheet
+    layout:
+      compact: "ModalBottomSheet, opens at half height, drag to full; 16dp padding"
+      medium_expanded: "side sheet from the end edge, 400dp wide, full height, scrim over the content"
+    title_ref: feature_offlinesync_d6_sheet_title             # "Sync & offline"
+
+  - id: low_storage_banner
+    type: banner
+    tone: warning
+    testTag: sync_sheet_low_storage
+    text_ref: feature_offlinesync_d6_low_storage              # "Phone storage is low — downloads may fail. Free up space or download fewer centres."
+    icon: sd_card_alert
+
+  - id: sheet_status
+    type: status_block
+    testTag: sync_sheet_status
+    headline_refs:
+      all_sent:   { ref: feature_offlinesync_d6_status_all_sent, text: "Everything is sent" }
+      waiting:    { ref: feature_offlinesync_d6_status_waiting,  text: "%1$d changes waiting to send", plural: true }
+      sending:    { ref: feature_offlinesync_d6_status_sending,  text: "Sending %1$d of %2$d…" }
+      offline:    { ref: feature_offlinesync_d6_status_offline,  text: "You're offline — changes stay on this phone and send when you're back" }
+      failed:     { ref: feature_offlinesync_d6_status_failed,   text: "%1$d changes couldn't be sent", plural: true }
+    supporting_ref: { ref: feature_offlinesync_d6_last_sent, text: "Last sent %1$s" }
+    icon_follows: sync_icon
+
+  - id: sheet_sync_now
+    type: filled_button
+    testTag: sync_sheet_sync_now
+    label_ref: feature_offlinesync_d6_sync_now                # "Sync now"
+    disabled_when: "offline (hint feature_offlinesync_d6_no_connection: 'No connection') or sending (label becomes 'Sending…')"
+    on_click:
+      action: sync_now
+      target: sheet_sending
+      action_contract:
+        effect: background_job
+        library_refs: [core-base/store]
+        writes_to: "DraftInventory.retry(id) for every FAILED row + OfflineSyncRepository.syncNow()"
+        description: "Re-queues every failed change (the outbox syncer then sends it with the waiting ones, as it does whenever it is online) and re-downloads the records chosen for offline; the headline and rows follow the progress."
+
+  - id: sheet_waiting_rows
+    type: list
+    testTag: sync_sheet_rows
+    header_ref: feature_offlinesync_d6_waiting_header         # "Waiting to send"
+    repeats: preview_rows          # business_logic.rules.preview_rows — at most 3
+    row: change_row
+
+  - id: change_row
+    type: list_item
+    content:
+      leading: "type icon: repayment payments · client person · collection groups · document description · other edit_note"
+      headline: "readable title from draftExtras ('Repayment · Sunita Devi · MX$500'); fallback 'Saved change · <form name>'"
+      supporting: "FAILED: the server's message in error colour · else the saved time"
+      trailing: "chip Waiting (secondaryContainer) · Sending (tertiaryContainer) · Failed (errorContainer)"
+    row_actions: [retry_change, open_change, discard_change]
+
+  - id: retry_change
+    type: text_button
+    testTag: sync_row_retry
+    label_ref: feature_offlinesync_d6_retry                   # "Retry"
+    visible_when: "row is FAILED"
+    disabled_when: offline
+    on_click:
+      action: retry_draft
+      target: sheet_sending
+      action_contract:
+        effect: persist_db
+        library_refs: [core-base/store]
+        writes_to: "DraftInventory.retry(id)"
+        description: "Puts a failed change back in the queue with its attempts reset and asks the syncer to send it now."
+
+  - id: open_change
+    type: menu_item
+    label_ref: feature_offlinesync_d6_open                    # "Open"
+    visible_when: "draftExtras supplies onOpen for this row"
+    on_click:
+      action: open_draft
+      target: row.extras.onOpen
+      action_contract: { effect: navigate, library_refs: [], description: "Reopens the form this change was saved from so it can be corrected and sent again." }
+
+  - id: discard_change
+    type: menu_item
+    label_ref: feature_offlinesync_d6_discard                 # "Discard…" (error colour)
+    on_click:
+      action: request_discard
+      target: discard_confirm
+      action_contract: { effect: transform_state, library_refs: [], description: "Asks for confirmation before deleting a change that was never sent." }
+
+  - id: sheet_conflicts_row
+    type: list_item
+    testTag: sync_sheet_conflicts
+    visible_when: "pending conflicts > 0"
+    text_ref: { ref: feature_offlinesync_d6_conflicts_row, text: "%1$d changes were also edited on the server", plural: true }
+    trailing_ref: feature_offlinesync_d6_review               # "Review"
+    on_click:
+      action: open_conflict
+      target: conflict_content
+      action_contract: { effect: navigate, library_refs: [], description: "Opens the Conflict screen on the oldest pending conflict." }
+
+  - id: sheet_see_all
+    type: text_button
+    testTag: sync_sheet_see_all
+    label_ref: { ref: feature_offlinesync_d6_see_all, text: "See all (%1$d)" }
+    visible_when: "outbox rows > 0"
+    on_click:
+      action: open_sync_and_drafts
+      target: drafts_content
+      action_contract: { effect: navigate, library_refs: [], description: "Opens Sync & drafts with every waiting, sending, failed and conflicting change." }
+
+  - id: sheet_offline_data
+    type: section
+    testTag: sync_sheet_offline_data
+    header_ref: feature_offlinesync_d6_offline_header         # "Offline data"
+    summary_ref: { ref: feature_offlinesync_d6_ready_offline, text: "Ready offline: %1$d centres · %2$d groups · %3$d clients" }
+    supporting_ref: { ref: feature_offlinesync_d6_last_download, text: "Last download %1$s" }
+    stale_note_ref: { ref: feature_offlinesync_d6_stale, text: "Last download %1$s — download again before going out" }
+    none_ref: { ref: feature_offlinesync_d6_nothing_offline, text: "Nothing downloaded yet — choose centres to work offline" }
+    actions: [download_now, choose_download]
+
+  - id: download_now
+    type: tonal_button
+    testTag: sync_sheet_download_now
+    label_ref: feature_offlinesync_d6_download_now            # "Download now"
+    visible_when: "at least one record is chosen for offline"
+    disabled_when: "offline or a download is running"
+    on_click:
+      action: download_now
+      target: sheet_downloading
+      action_contract:
+        effect: background_job
+        library_refs: []
+        writes_to: "OfflineSyncRepository.syncNow() — re-downloads every chosen record (the existing download engine)"
+        description: "Downloads again every centre, group and client already chosen for offline, so the officer leaves with today's data."
+
+  - id: choose_download
+    type: text_button
+    testTag: sync_sheet_choose
+    label_ref: feature_offlinesync_d6_choose                  # "Choose what to download"
+    on_click:
+      action: open_offline_sync
+      target: offlineSync
+      action_contract: { effect: navigate, library_refs: [], description: "Opens the existing Download for offline screen, which lists only records the user can read." }
+
+  - id: download_progress
+    type: linear_progress
+    states: [sheet_downloading]
+    text_ref: { ref: feature_offlinesync_d6_downloading, text: "Downloading %1$d of %2$d…" }
+    actions:
+      - id: cancel_download
+        label_ref: feature_offlinesync_d6_cancel              # "Cancel"
+        on_click:
+          action: cancel_download
+          target: sheet_all_sent
+          action_contract:
+            effect: background_job
+            library_refs: []
+            writes_to: "OfflineSyncRepository.cancel()"
+            description: "Stops the running download; records already downloaded stay on the phone."
+
+  # ── Sync & drafts ──
   - id: back
     type: icon_button
     on_click:
       action: navigate_back
-      target: settings
-      action_contract: { effect: navigate, library_refs: [], description: "Returns to the screen Sync & Drafts was opened from." }
+      target: previous
+      action_contract: { effect: navigate, library_refs: [], description: "Returns to the screen Sync & drafts was opened from." }
 
-  - id: loading_indicator
-    type: progress
-    states: [loading]
+  - id: drafts_shimmer
+    type: shimmer
+    states: [drafts_loading]
+    shape: "one section header bar + three 72dp row skeletons"
 
-  - id: empty_state
+  - id: drafts_empty_state
     type: empty_state
     testTag: sync_and_drafts_screen
-    title_ref: feature_settings_sync_drafts_empty_title       # "Nothing to sync"
-    body_ref: feature_settings_sync_drafts_empty_message      # "Drafts you save offline and records waiting to sync will appear here."
-    icon: done_all
+    icon: cloud_done
+    title_ref: { ref: feature_offlinesync_d6_empty_title, text: "Nothing waiting" }
+    body_ref: { ref: feature_offlinesync_d6_empty_body, text: "Everything is on the server." }
 
-  - id: conflict_section
+  - id: attention_section
     type: section
-    header_ref: feature_settings_conflicts_title              # "Sync conflicts · N" (error colour)
-    repeats: conflicts
-    row: "Conflict · {entity}, the record key, then Keep server and Retry mine"
-    actions:
-      - id: keep_server
-        label_ref: feature_settings_conflicts_accept_server   # "Keep server"
-        on_click:
-          action: accept_server
-          target: content
-          action_contract:
-            effect: persist_db
-            library_refs: []
-            writes_to: "ConflictInbox.resolve(id, ACCEPT_SERVER)"
-            description: "Keeps the server's version of the record (already applied) and removes the conflict."
-      - id: retry_mine
-        label_ref: feature_settings_conflicts_retry_local     # "Retry mine"
-        on_click:
-          action: retry_local
-          target: content
-          action_contract:
-            effect: persist_db
-            library_refs: []
-            writes_to: "ConflictInbox.resolve(id, RETRY_LOCAL)"
-            description: "Re-submits the officer's own version of the record."
+    header_ref: { ref: feature_offlinesync_d6_section_attention, text: "Needs attention · %1$d" }
+    repeats: "conflicts then FAILED rows"
+    row: "conflict → conflict_row · failed → change_row"
 
-  - id: failed_section
-    type: section
-    header_ref: feature_settings_sync_drafts_section_failed   # "Failed · N"
-    repeats: drafts_failed
-    row: draft_row
-    row_actions: [open_draft, retry_draft, discard_draft]
+  - id: conflict_row
+    type: list_item
+    content: "icon sync_problem · '<record> was also edited on the server' · recorded time · Review"
+    on_click:
+      action: open_conflict
+      target: conflict_content
+      action_contract: { effect: navigate, library_refs: [], description: "Opens the Conflict screen for this record." }
 
-  - id: syncing_section
+  - id: sending_section
     type: section
-    header_ref: feature_settings_sync_drafts_section_syncing  # "Syncing · N"
+    header_ref: { ref: feature_offlinesync_d6_section_sending, text: "Sending · %1$d" }
     repeats: drafts_retrying
-    row: draft_row
-    row_actions: [open_draft, discard_draft]
+    row: change_row
 
-  - id: drafts_section
+  - id: saved_section
     type: section
-    header_ref: feature_settings_sync_drafts_section_drafts   # "Drafts · N"
+    header_ref: { ref: feature_offlinesync_d6_section_saved, text: "Saved on this phone · %1$d" }
     repeats: drafts_pending
-    row: draft_row
-    row_actions: [open_draft, discard_draft]
-
-  - id: draft_row
-    type: card
-    content: "title (draftExtras title, else formKey · uniqueKey) · status chip · error message (failed) · subtitle"
-    status_chip: { PENDING: feature_settings_sync_drafts_status_pending, RETRYING: feature_settings_sync_drafts_status_retrying, FAILED: feature_settings_sync_drafts_status_failed }
-
-  - id: open_draft
-    type: text_button
-    testTag: sync_and_drafts_open
-    label_ref: feature_settings_sync_drafts_open              # "Open"
-    visible_when: "draftExtras supplies onOpen for this row"
-    on_click:
-      action: open_draft
-      target: row.extras.onOpen      # runtime binding: the form this draft came from, supplied per row
-      note: "reopens the form the draft came from — the destination is supplied per row by the fork's rememberCreateDraftExtras"
-      action_contract: { effect: navigate, library_refs: [], description: "Reopens the form this draft was saved from so it can be finished." }
-
-  - id: retry_draft
-    type: text_button
-    label_ref: feature_settings_sync_drafts_retry             # "Retry"
-    on_click:
-      action: retry_draft
-      target: content
-      action_contract:
-        effect: persist_db
-        library_refs: []
-        writes_to: "DraftInventory.retry(id)"
-        description: "Re-queues a failed draft for the next sync (Failed → Pending)."
-
-  - id: discard_draft
-    type: text_button
-    label_ref: feature_settings_sync_drafts_discard           # "Discard" (error colour)
-    on_click:
-      action: request_discard
-      target: discard_confirm
-      action_contract: { effect: transform_state, library_refs: [], description: "Asks for confirmation before deleting the draft." }
+    row: change_row
 
   - id: discard_dialog
     type: alert_dialog
     states: [discard_confirm]
-    title_ref: feature_settings_sync_drafts_discard_confirm_title      # "Discard draft?"
-    body_ref: feature_settings_sync_drafts_discard_confirm_message     # "This permanently deletes the saved draft. This can't be undone."
+    title_ref: { ref: feature_offlinesync_d6_discard_title, text: "Discard this change?" }
+    body_ref: { ref: feature_offlinesync_d6_discard_body, text: "It was never sent and can't be recovered." }
     actions:
       - id: cancel_discard
-        label_ref: feature_settings_sync_drafts_discard_confirm_cancel
+        label_ref: feature_offlinesync_d6_cancel
         on_click:
           action: cancel_discard
-          target: content
-          action_contract: { effect: transform_state, library_refs: [], description: "Closes the dialog; the draft stays." }
+          target: previous
+          action_contract: { effect: transform_state, library_refs: [], description: "Closes the dialog; the change stays queued." }
       - id: confirm_discard
-        label_ref: feature_settings_sync_drafts_discard
+        label_ref: feature_offlinesync_d6_discard_confirm     # "Discard"
         on_click:
           action: discard_draft
-          target: content
+          target: previous
           action_contract:
             effect: delete
-            library_refs: []
+            library_refs: [core-base/store]
             writes_to: "DraftInventory.discard(id)"
-            description: "Permanently deletes the draft from this device."
+            description: "Permanently deletes the unsent change from this device."
 
   - id: prune_button
-    type: outlined_button
+    type: text_button
     testTag: sync_and_drafts_prune
-    label_ref: feature_settings_sync_drafts_prune             # "Prune expired"
-    states: [content]
+    label_ref: { ref: feature_offlinesync_d6_prune, text: "Clear old drafts" }
+    states: [drafts_content]
     on_click:
       action: prune_expired
-      target: content
+      target: drafts_content
       action_contract:
         effect: delete
-        library_refs: []
+        library_refs: [core-base/store]
         writes_to: "DraftInventory.pruneExpired()"
-        description: "Deletes submitted and failed drafts older than the retention window; pending drafts are never pruned."
+        description: "Deletes sent and failed drafts older than the retention window; waiting changes are never cleared."
+
+  # ── Conflict ──
+  - id: conflict_header
+    type: header
+    title_ref: { ref: feature_offlinesync_d6_conflict_title, text: "Changed on the server" }
+    supporting: "record name (draftExtras title, else entity · key) · 'edited on the server %s' from recordedAtMs"
+
+  - id: conflict_diff
+    type: comparison
+    testTag: conflict_diff
+    content: >-
+      Only fields whose values differ between localPayloadJson and serverPayloadJson (top-level keys of both JSON
+      objects; nested objects compared as text). Columns 'Yours' and 'On the server'. When either payload is not a
+      JSON object, show the two values as summaries under 'Your change' and 'Server version'.
+    layout:
+      compact: "one card per field: label, Yours, On the server stacked"
+      medium_expanded: "two columns side by side, 720dp max"
+
+  - id: conflict_actions
+    type: button_row
+    actions:
+      - id: use_server
+        label_ref: { ref: feature_offlinesync_d6_use_server, text: "Use server version" }
+        on_click:
+          action: request_use_server
+          target: conflict_use_server_confirm
+          action_contract: { effect: transform_state, library_refs: [], description: "Asks for confirmation before dropping the officer's change." }
+      - id: keep_mine
+        label_ref: { ref: feature_offlinesync_d6_keep_mine, text: "Keep mine" }
+        disabled_when: offline
+        on_click:
+          action: retry_local
+          target: previous
+          action_contract:
+            effect: persist_db
+            library_refs: [core-base/store]
+            writes_to: "ConflictInbox.resolve(id, RETRY_LOCAL)"
+            description: "Sends the officer's version again over the server's, and removes the conflict."
+      - id: open_form
+        label_ref: { ref: feature_offlinesync_d6_open_form, text: "Open form" }
+        visible_when: "formRoute != null"
+        on_click:
+          action: open_conflict_form
+          target: row.formRoute
+          action_contract: { effect: navigate, library_refs: [], description: "Opens the form where the record can be edited by hand to merge both changes." }
+
+  - id: use_server_dialog
+    type: alert_dialog
+    states: [conflict_use_server_confirm]
+    title_ref: { ref: feature_offlinesync_d6_use_server_title, text: "Use the server version?" }
+    body_ref: { ref: feature_offlinesync_d6_use_server_body, text: "Your change will be dropped. This can't be undone." }
+    actions:
+      - id: cancel_use_server
+        label_ref: feature_offlinesync_d6_cancel
+        on_click:
+          action: cancel_use_server
+          target: conflict_content
+          action_contract: { effect: transform_state, library_refs: [], description: "Closes the dialog; the conflict stays." }
+      - id: confirm_use_server
+        label_ref: feature_offlinesync_d6_use_server
+        on_click:
+          action: accept_server
+          target: previous
+          action_contract:
+            effect: persist_db
+            library_refs: [core-base/store]
+            writes_to: "ConflictInbox.resolve(id, ACCEPT_SERVER)"
+            description: "Keeps the server's version (already applied) and removes the conflict."
 
 layout:
-  phone: "one LazyColumn with 16dp padding: section headers with counts, AppCard rows, Prune expired at the end"
-  note: "no tablet-specific layout in source"
+  compact: "sheet = ModalBottomSheet; Sync & drafts and Conflict = one column, 16dp padding"
+  medium_expanded: "sheet = end side sheet 400dp; Sync & drafts and Conflict = 720dp centred column (Conflict diff side by side)"
+  theme: "D1 indigo theme tokens; no brand on these screens (white-label)"
+  loading: "screen-shaped shimmer only; the Mifos Lottie is for submit, which D6 has none of"

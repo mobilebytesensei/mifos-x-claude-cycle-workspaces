@@ -75,6 +75,35 @@
     return el.getAttribute('data-state-to') || null;
   }
 
+  /**
+   * The screen a preview element belongs to (v1.5.0, 2026-10-18 — nested-state canonical keys).
+   * A nested sheet's on_click names a BARE state (`loading`) whose canonical key is `{screen}.loading`
+   * when the parent screen also declares `loading`. Without the owning screen the bridge swapped to
+   * the PARENT's preview. Sources, most specific first: an ancestor `data-screen` / `data-screen-id`,
+   * the document root's `data-screen`, then the preview file stem `{screen}.{state}.html`.
+   */
+  function owningScreen(el) {
+    var host = el.closest('[data-screen], [data-screen-id]');
+    if (host) return host.getAttribute('data-screen') || host.getAttribute('data-screen-id');
+    var root = document.documentElement.getAttribute('data-screen') ||
+      (document.body && document.body.getAttribute('data-screen'));
+    if (root) return root;
+    try {
+      var stem = decodeURIComponent((window.location.pathname || '').split('/').pop() || '')
+        .replace(/\.html?$/, '');
+      var dot = stem.indexOf('.');
+      if (dot > 0) return stem.slice(0, dot);
+    } catch (e) { /* no location */ }
+    return null;
+  }
+
+  /** Canonical-key candidates for a state target, own screen first: [`{screen}.{state}`, `{state}`]. */
+  function stateCandidates(el, raw) {
+    if (!raw || raw.indexOf('.') >= 0) return [raw];
+    var screen = owningScreen(el);
+    return screen ? [screen + '.' + raw, raw] : [raw];
+  }
+
   function getNavType(el) {
     var t = el.getAttribute('data-nav-type');
     if (t === 'pop' || t === 'tab' || t === 'replace' || t === 'push') return t;
@@ -134,6 +163,8 @@
 
   // Phase 13 T1+T2: data-action handler (non-nav clicks — state changes, toggles, etc.)
   // Posts pdb:action so the dashboard can show a toast or log it.
+  // Version 1.5.0 (2026-10-18) — pdb:state carries `candidates` ([{screen}.{state}, {state}]) so a
+  //   nested screen's bare data-state-to resolves to ITS OWN canonical key first.
   // Version 1.4.0 (2026-06-27) — adds data-state-to → pdb:state emit (Phase 3 of
   //   live-prototype-bridge-e2e: intra-screen state transitions post the existing
   //   `pdb:state {newState}` contract; the dashboard onState swaps the iframe).
@@ -184,6 +215,9 @@
     var payload = {
       kind: 'pdb:state',
       newState: newState,
+      // v1.5.0: canonical-key candidates, own screen first. `newState` stays the raw attribute value
+      // for older parents; a candidate-aware parent swaps to the first candidate it has a preview for.
+      candidates: stateCandidates(el, newState),
       el: getElPath(el),
       timestamp: Date.now(),
     };

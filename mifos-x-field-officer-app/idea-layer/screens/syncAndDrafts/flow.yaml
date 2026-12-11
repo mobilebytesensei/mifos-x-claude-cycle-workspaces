@@ -1,34 +1,64 @@
-# syncAndDrafts — flow contract. IMPORTED from source by /idea-feature-import 2026-12-08.
+# syncAndDrafts — flow contract. Regenerated 2026-12-11 for D6 (MIFOSAC-862) from ui.yaml.
 
 schema_version: "4.0"
 feature: syncAndDrafts
 
 entry_points:
+  - type: icon
+    from: home
+    route: SyncSheetRoute
+    description: "Home search bar sync icon → Sync & offline sheet (was: Download for offline)"
   - type: row
     from: settings
     route: SyncAndDraftsRoute
     description: "Settings › Sync & Drafts"
 
 inbound_routes:
-  - { from: settings, when: "Sync & Drafts row", graph: authenticated }
-  - { from: home, when: "HomeNavigation.Drafts", graph: authenticated }
-  - { from: serverConfig, when: "Open Sync & Drafts on the switch-blocked dialog", graph: authenticated }
-  - { from: offlineSync, when: "offline link: work you do offline is saved as drafts", graph: authenticated }
+  - { from: home, when: "sync icon (HomeNavigation.OfflineSync now opens the sheet)", graph: authenticated, route: SyncSheetRoute }
+  - { from: home, when: "HomeNavigation.Drafts", graph: authenticated, route: SyncAndDraftsRoute }
+  - { from: settings, when: "Sync & Drafts row", graph: authenticated, route: SyncAndDraftsRoute }
+  - { from: serverConfig, when: "Open Sync & Drafts on the switch-blocked dialog", graph: authenticated, route: SyncAndDraftsRoute }
+  - { from: offlineSync, when: "offline link: work you do offline is saved as drafts", graph: authenticated, route: SyncAndDraftsRoute }
+  - { from: "collect / any create form", when: "openDrafts", graph: authenticated, route: SyncAndDraftsRoute }
 
-navigates_to: [settings]
+navigates_to: [offlineSync, settings]
 
 flow_logic:
-  - { trigger: "back", to: settings, type: pop, note: "pops to whichever screen opened it" }
-  - { trigger: "Open on a draft row", to: "row.extras.onOpen", type: push, note: "runtime binding — the form the draft came from, supplied per row by draftExtras" }
+  - { trigger: "sheet: See all (N)", to: SyncAndDraftsRoute, type: push }
+  - { trigger: "sheet: Choose what to download", to: offlineSync, type: push }
+  - { trigger: "sheet: conflicts row Review", to: ConflictRoute, type: push, note: "oldest pending conflict" }
+  - { trigger: "Sync & drafts: conflict row Review", to: ConflictRoute, type: push }
+  - { trigger: "Open on a change row", to: "row.extras.onOpen", type: push, note: "runtime binding — the form the change came from, supplied per row by draftExtras" }
+  - { trigger: "Conflict: Open form", to: "conflict.formRoute", type: push, note: "only when formRoute != null" }
+  - { trigger: "back / close / scrim", to: previous, type: pop }
 
 transitions:
-  - { id: load,            from: loading,         trigger: "first DraftInventory emission", to: [content, empty] }
-  - { id: live_update,     from: [content, empty], trigger: "a draft or conflict changes",  to: [content, empty] }
-  - { id: ask_discard,     from: content,         trigger: "Discard",                       to: discard_confirm }
-  - { id: cancel_discard,  from: discard_confirm, trigger: "Cancel",                        to: content }
-  - { id: confirm_discard, from: discard_confirm, trigger: "Discard",                       to: [content, empty] }
-  - { id: retry,           from: content,         trigger: "Retry on a failed row",         to: content, note: "the row moves to Drafts" }
-  - { id: prune,           from: content,         trigger: "Prune expired",                 to: [content, empty] }
-  - { id: resolve_conflict, from: content,        trigger: "Keep server / Retry mine",      to: [content, empty] }
+  # sheet
+  - { id: sheet_live,       from: [sheet_all_sent, sheet_waiting, sheet_sending, sheet_offline, sheet_failed, sheet_downloading, sheet_low_storage], trigger: "outbox, conflicts, records, job, connectivity or free space change", to: "headline_rule" }
+  - { id: sync_now,         from: [sheet_waiting, sheet_failed, sheet_all_sent], trigger: "Sync now (online)", to: sheet_sending }
+  - { id: retry_row,        from: sheet_failed,  trigger: "Retry on a failed row (online)", to: sheet_sending }
+  - { id: download_now,     from: [sheet_all_sent, sheet_waiting, sheet_failed, sheet_low_storage], trigger: "Download now (online)", to: sheet_downloading }
+  - { id: cancel_download,  from: sheet_downloading, trigger: "Cancel", to: sheet_all_sent }
+  - { id: ask_discard_sheet, from: [sheet_waiting, sheet_failed, sheet_offline], trigger: "row menu Discard…", to: discard_confirm }
+  # Sync & drafts
+  - { id: load,             from: drafts_loading, trigger: "first DraftInventory emission", to: [drafts_content, drafts_empty] }
+  - { id: live_update,      from: [drafts_content, drafts_empty], trigger: "a change or conflict changes", to: [drafts_content, drafts_empty] }
+  - { id: ask_discard,      from: drafts_content, trigger: "row menu Discard…", to: discard_confirm }
+  - { id: cancel_discard,   from: discard_confirm, trigger: "Cancel", to: previous }
+  - { id: confirm_discard,  from: discard_confirm, trigger: "Discard", to: previous }
+  - { id: retry,            from: drafts_content, trigger: "Retry on a failed row", to: drafts_content, note: "the row moves to Sending" }
+  - { id: prune,            from: drafts_content, trigger: "Clear old drafts", to: [drafts_content, drafts_empty] }
+  # Conflict
+  - { id: ask_use_server,   from: conflict_content, trigger: "Use server version", to: conflict_use_server_confirm }
+  - { id: cancel_use_server, from: conflict_use_server_confirm, trigger: "Cancel", to: conflict_content }
+  - { id: use_server,       from: conflict_use_server_confirm, trigger: "Use server version", to: previous }
+  - { id: keep_mine,        from: conflict_content, trigger: "Keep mine (online)", to: previous }
 
-flow_id: settings
+error_paths:
+  - { id: send_refused,     at: sheet_failed,      cause: "the server refused a change (e.g. loan closed)", surfaces_as: "failed row with the server's message", recovery: "Open to correct and Retry, or Discard… after a confirmation" }
+  - { id: lost_connection,  at: sheet_sending,     cause: "the connection drops while sending", surfaces_as: "sheet_offline; rows back to Waiting (no attempt spent)", recovery: "sends again by itself when back online, or Sync now" }
+  - { id: download_failed,  at: sheet_downloading, cause: "a read is refused or the network drops", surfaces_as: "the download screen's result card", recovery: "Choose what to download → Retry failed" }
+  - { id: edited_on_server, at: sheet_failed,      cause: "the server changed the same record", surfaces_as: "conflicts row / Needs attention", recovery: "Conflict: Keep mine, Use server version or Open form" }
+
+flow_id: offline-sync                 # flows/offline-sync.yaml lists syncAndDrafts (handoff); there is no flows/settings.yaml
+journey_ids: [field-officer-sends-waiting-changes, field-officer-syncs-before-field]

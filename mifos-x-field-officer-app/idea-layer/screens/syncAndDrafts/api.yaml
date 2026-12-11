@@ -1,5 +1,6 @@
-# syncAndDrafts — API contract. IMPORTED from source by /idea-feature-import 2026-12-08.
-# No endpoint of its own: it reads and edits the local outbox. The drafts' own syncers call the server.
+# syncAndDrafts — API contract. Regenerated 2026-12-11 for D6 (MIFOSAC-862) from ui.yaml.
+# No endpoint of its own: it reads and edits the local outbox, the conflict inbox and the offline-download records.
+# The drafts' own syncers and the download engine call the server.
 
 schema_version: "3.1"
 feature: syncAndDrafts
@@ -9,16 +10,37 @@ endpoints: []
 reads:
   - id: drafts
     source: "core-base/store DraftInventory.observeAll()"
-    fields: [id, formKey, uniqueKey, status, errorMessage]
-    grouped: { drafts: PENDING, syncing: RETRYING, failed: FAILED }
-    note: "SUBMITTED rows are never shown"
+    fields: [id, formKey, uniqueKey, status, errorMessage, createdAtMs, updatedAtMs]
+    grouped: { saved: PENDING, sending: RETRYING, failed: FAILED }
+    note: "SUBMITTED rows are never listed"
   - id: conflicts
     source: "core-base/store ConflictInbox.observePending()"
-    fields: [id, entity, key]
+    fields: [id, entity, key, localPayloadJson, serverPayloadJson, formRoute, recordedAtMs]
+  - id: offline_records
+    source: "core/data OfflineSyncRepository.records"
+    fields: [kind, id, name, chosen, refreshedAtMs, failedCount]
+    note: "counts kept offline (centres · groups · clients) and the last download time"
+  - id: download_job
+    source: "core/data OfflineSyncRepository.latestJob"
+    fields: [status, done, total, currentLabel]
+  - id: refresh_settings
+    source: "core/data OfflineSyncRepository.refresh"
+    fields: [mode, maxAgeMs]
+    note: "decides when the offline data is stale"
+  - id: connectivity
+    source: "NetworkMonitor"
+    fields: [online]
+  - id: last_sent
+    source: "NEW fork-owned record of the time the outbox last became empty after a send"
+  - id: free_space
+    source: "NEW fork-owned expect/actual free-bytes reader; low below 200 MB"
 
 local_writes:
-  - { id: retry, target: "DraftInventory.retry(id)", effect: "FAILED → PENDING" }
-  - { id: discard, target: "DraftInventory.discard(id)", effect: "delete the row" }
+  - { id: retry, target: "DraftInventory.retry(id)", effect: "FAILED → PENDING; the outbox syncer sends it" }
+  - { id: sync_now, target: "DraftInventory.retry(id) for every FAILED row + OfflineSyncRepository.syncNow()", effect: "re-queue failed changes and re-download the chosen records" }
+  - { id: discard, target: "DraftInventory.discard(id)", effect: "delete the unsent row" }
   - { id: prune_expired, target: "DraftInventory.pruneExpired()", effect: "delete SUBMITTED / FAILED rows past retention" }
+  - { id: download_now, target: "OfflineSyncRepository.syncNow()", effect: "re-download every chosen record" }
+  - { id: cancel_download, target: "OfflineSyncRepository.cancel()", effect: "stop the running download; finished records stay" }
   - { id: accept_server, target: "ConflictInbox.resolve(id, ACCEPT_SERVER)" }
   - { id: retry_local, target: "ConflictInbox.resolve(id, RETRY_LOCAL)" }
