@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 8fe572b87eadcf3bcde31eeef3ff1972bbe4eb1ac391c4523af799fec5e96d1c
+ui_yaml_sha: bd1cb67b9c9fc6e7dea0995692a1b48842620049a806bc5b7d6391eb424638f4
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
-app_shell_hash: 89077f8f960080911cf9c2b934ba619c11591fcb24da55987a5a1bb79f349739
+app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: f80aeeb3705dadbf6d5ef8b1d8606e28324d9a8aa0c6df1ab2bfc7e8edb30013
+content_hash: cf3f02aa11887dd22b75c9984332bc655f1dbf311494e7515f2c2caf07991b58
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,52 +24,94 @@ craft_rules_version: v1.5.0
 
 # onboarding — privacy state
 
-> Auto-generated from screens/onboarding/ui.yaml @ SHA 6358a173f6592a0f
+> Auto-generated from screens/onboarding/ui.yaml @ SHA ba2634bc6c1d7e1c
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
 ↓↓↓ MOCKUP PROMPT
 
-Design the privacy state of the onboarding screen for **Mifos X Field Officer**, a field app for microfinance loan officers.
+> This app has NO navigation chrome: no bottom navigation bar, no top app bar, no tabs, no drawer, no FAB. DO NOT invent any. Render ONLY the composition below on a single full-bleed surface.
+> Only elements that navigate or perform an action may look tappable (cursor, ripple, pressed state). DO NOT add tap affordances to decorative content — page titles, section headings, avatars, standalone icons, badges, and static labels are NOT interactive.
+> The concrete figures below are REALISTIC SAMPLE (demo) data, not fixed values — render believable content of the same KIND and MAGNITUDE (currency amounts, counts, percentages, names, timestamps). Exact reproduction is NOT required; realism and consistency ARE. Never use lorem, generic numbered placeholders, or empty content.
+> **EXCEPTION — RENDER VERBATIM, NEVER SUBSTITUTE.** The licence above does NOT apply to any of the following, which must appear EXACTLY as declared, character for character, or be omitted entirely: emergency / crisis / helpline numbers and shortcodes (e.g. 988, 741741) and the ORGANISATION NAMES attached to them · legal, consent, privacy and medical-disclaimer text · medication names and dosages · security codes, auth codes and account identifiers. For these, a plausible substitute is a FABRICATION, not realism: inventing or renaming a crisis line sends a person in danger to something that does not answer. If such a value is absent from the declared data, render the element EMPTY and leave it visibly unresolved — never fill the gap with an invented one.
+> **NO INVENTED CLAIMS OR CONTENT.** Render only what the Composition, Layout, Shell and demo data below declare. Do NOT add: rankings or superlatives ("#1", "best", "most trusted"), guarantees or percentages ("100% fit", "zero fee", "on-time guarantee"), certifications, approvals or permits, awards, testimonials or ratings, copyright lines, years or legal entity names, navigation items, footer links, sections, badges or features not listed, and product, vehicle or brand model names not given. If space remains, leave it as calm whitespace; never fill it with invented copy.
 
-Palette: background #FAFAFB, onSurface #0F172A, primary #4338CA, onPrimary #FFFFFF, primaryContainer #E0E7FF, onPrimaryContainer #1F1D75, secondary #059669, secondaryContainer #D1FAE5, onSecondaryContainer #064E3B, tertiary #D97706, onSurfaceVariant #475569, outline #94A3B8, outlineVariant #CBD5E1, inverseSurface #1E293B.
+## Archetype: onboarding_step
 
-Shell: no top bar, no bottom nav, no tabs, no drawer, no FAB. The onboarding pager is a full-bleed pre-authentication surface; all chrome is suppressed on every onboarding page.
+## Layout
+- type: scrollable_column
+- padding: default
+- alignment: start
+- responsive: any multi-column region MUST be mobile-first and collapse to a single column at narrow/phone widths — never a fixed multi-column grid with no single-column fallback.
 
-The page has THREE regions stacked in a full-height column: a fixed top row, a scrolling content area that takes all remaining height, and a FIXED bottom action bar pinned to the bottom edge of the viewport (sticky footer, never scrolls, always fully visible). Both finishing buttons live in that fixed bar and must be visible without any scrolling.
+## Composition (top → bottom)
+1. **pager** (#pager)
+2. **lottie_hero** (#hero_small)
+3. **stepper** (#stepper) — visible_at: ["expanded"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any)
+4. **page_indicator** (#page_indicator) — visible_at: ["compact", "medium"] (render EXACTLY these 2, in this order — do not rename, reword, add or drop any)
+5. **text_button** (#back) — label: "Back", visible_at: ["expanded"] (render EXACTLY these 1, in this order — do not rename, reword, add or drop any), on_click: { action: previous_page }
+6. **text** (#powered_by) — text: "Powered by Mifos Initiative", visible_at: ["compact", "medium", "expanded"] (render EXACTLY these 3, in this order — do not rename, reword, add or drop any)
+7. **text** (#privacy_title) — text: "Your privacy"
+8. **text** (#privacy_lead) — text: "Choose what this app may share to help improve it. You can change this any time."
+9. **switch** (#analytics_switch) — label: "Share usage analytics", on_click: { action: toggle_analytics }
+10. **switch** (#crash_reports_switch) — label: "Send crash reports", on_click: { action: toggle_crash_reports }
+11. **text** (#no_client_data_note) — text: "Nothing about your clients, loans or savings is ever sent."
+12. **annotated_text** (#agreement_text) — text: "By using our service you accept our %1$s and %2$s.", args: ["Terms & Conditions", "Privacy Policy"] (render EXACTLY these 2, in this order — do not rename, reword, add or drop any)
+13. **text** (#settings_later_note) — text: "You can change this later in Settings."
+14. **link** (#connect_instance_link) — label: "Connect to your Mifos instance", on_click: { action: open_server_config, target: serverconfig }
+15. **button** (#allow_get_started) — label: "Allow and get started", on_click: { action: allow_all_and_finish, target: signin }
+16. **outlined_button** (#continue_choices) — on_click: { action: continue_with_choices, target: signin }
+17. **text** (#save_failed_text) — text: "Couldn't save your choices. Try again.", visible_when: conditional (save_failed) — hide unless this state's demo data shows it
 
-**Component 1 - Row** (top region, full width inside 24dp side insets, min-height 48dp, top safe-area respected, fixed, does not scroll): Left side only: the Mifos X brand mark, exactly 32dp square, drawn straight on the page background with NO tile or dark container behind it: a square split by two white diagonal strokes into four triangles, top triangle lime green, bottom triangle green, left triangle blue, right triangle sky blue; never any other glyph. No Skip on this page; the row keeps its 48dp height so the mark sits exactly where it sits on the intro pages. onboarding_step archetype: final page of the four-page pager.
+## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
+- **illustration** (#onboarding_privacy_hero, hero) — The officer holding her phone showing two simple switches, beside a closed padlock and a shield, village background; no client names or numbers anywhere.
 
-**Component 2 - Hero** (hidden at compact and md, display none; at lg: start half of the two-column scrolling row, flex-1, 24dp corner radius, background #E0E7FF, 4:3 aspect ratio): Decorative flat illustration: an officer's Android phone showing a two-row toggle list with BOTH switches OFF, a closed padlock in #4338CA at its lower left and a small shield in #059669 at its lower right. No client names, account numbers or amounts anywhere.
+## State-specific behavior
+- Custom state "Privacy" — render per the composition below.
 
-**Component 3 - Text** (scrolling content, full width inside 24dp insets, top margin 16dp): Headline "Help improve the app" Outfit SemiBold 28sp line-height 36dp #0F172A, left-aligned, max 3 lines. At lg: font-size 32sp line-height 40dp.
+## Content source manifest
+- (no demo collections bound for this state)
 
-**Component 4 - Text** (scrolling content, top margin 16dp): Body "Both are off unless you turn them on. Allow both in one tap, or choose below, you can still use everything." Outfit Regular 16sp line-height 24dp #475569, left-aligned.
+## Components (vocabulary used in this prompt)
+- annotated_text
+- button
+- link
+- lottie_hero
+- outlined_button
+- page_indicator
+- pager
+- stepper
+- switch
+- text
+- text_button
 
-**Component 5 - Switch** (scrolling content, full width, top margin 16dp, min touch-target height 48dp, 12dp vertical padding): Switch row rendered OFF, unchecked, aria-checked false: thumb at the leading edge, track #CBD5E1, thumb #FFFFFF. Leading column: label "Share usage analytics" Outfit Medium 16sp #0F172A; supporting text "Which screens and features are used, and how often. No client names, account numbers or amounts." Outfit Regular 13sp line-height 20dp #475569. Trailing: switch 52dp wide 32dp tall, pill track.
+## Shell (app-shell resolved for this state)
+- This app declares NO bottom navigation, NO top app bar, NO tabs and NO drawer.
+- The screen is a single full-bleed surface. Render NO app chrome whatsoever.
 
-**Component 6 - Divider** (scrolling content, full width): 1dp horizontal rule #CBD5E1.
+## Tokens (design-tokens roles consumed)
+- Colors: primary / secondary / surface / on-surface / on-surface-variant / error (M3 standard roles).
+- Typography: body-large / title-large (M3 standard roles).
+- Spacing: gap.sm / gap.md / gap.lg.
+- ALL token references are by name from the uploaded design system — no hex literals, no inline size values.
 
-**Component 7 - Switch** (scrolling content, full width, min touch-target height 48dp, 12dp vertical padding): Switch row rendered OFF, unchecked, aria-checked false, same spec as Component 5. Label "Send crash reports"; supporting text "When the app crashes: the error, the app version and the device model, so we can fix it. No client data."
+## Self-Validation Checklist (MANDATORY)
 
-**Component 8 - Card** (scrolling content, full width, top margin 16dp, 12dp corner radius, background #D1FAE5, 16dp internal padding): Row: leading shield icon 24dp #064E3B, 12dp gap, text "Nothing about your clients, loans or savings is ever sent." Outfit Regular 14sp line-height 20dp #064E3B.
+Before returning the rendered mockup, verify ALL of these are true. If any fails, FIX the output and re-render.
 
-**Component 9 - Text** (scrolling content, full width, top margin 16dp, left-aligned): Agreement line Outfit Regular 14sp line-height 20dp: "By using our service you accept our Terms & Conditions and Privacy Policy." as ONE continuous text run where "Terms & Conditions" is an inline link span (#4338CA, underlined) and "Privacy Policy" is a second inline link span (#4338CA, underlined); all other words #475569. Do not split it, reword it or reorder it, and do not move it into the bottom bar.
+- [ ] **Per-state shape:** render ONLY the "privacy" state. Do not blend states.
+- [ ] **Realistic content:** every label and figure realistic and of the same kind and magnitude as the samples; exact values may differ. No lorem, no numbered placeholders, no empty strings.
+- [ ] **Token fidelity:** colors and spacing by design-system name. No invented hex, no invented size literals.
+- [ ] **Component vocabulary:** every component maps to a named design-system component. Nothing off-system.
+- [ ] **Archetype honored:** layout follows the "onboarding_step" skeleton; composition order top to bottom.
+- [ ] **App-shell parity:** nav / app bar / FAB match the resolved shell exactly, or are absent. Never partial.
+- [ ] **Every affordance leads somewhere:** anything that looks interactive resolves to a real destination. Nothing decorative-but-clickable.
+- [ ] **No em-dashes:** zero em-dash characters in copy you write, <title> included. Use a colon, comma or full stop. Quoted copy from this prompt is reproduced verbatim, punctuation included.
+- [ ] **One shape system:** at most THREE distinct corner radii.
+- [ ] **Responsive, phone-first (RULE-MOCKUP-RESPONSIVE-001):** compact is single-column; Tailwind md: gives a two-column / list-detail medium layout and lg: a capped multi-column expanded layout. No fixed-width root, no phone-width max-w cap.
 
-**Component 10 - Text** (scrolling content, top margin 16dp): Caption "You can change this later in Settings." Outfit Regular 13sp line-height 20dp #475569, left-aligned.
+If any of these fail and the fix isn't clear → halt rendering and surface "Self-validation failed at: {checkpoint}."
 
-**Component 11 - Text Link** (scrolling content, the LAST scrolling item, top margin 8dp, min touch-target height 48dp): Text Button "Connect to your Mifos instance" Outfit Medium 14sp #4338CA, left-aligned. It may sit below the fold on a phone, reached by scrolling. on_click action open_server_config.
-
-**Component 12 - Page Indicator** (bottom action bar, first row, CENTRED horizontally, padding-top 16dp): Four dots, 8dp gap. Dots 1, 2, 3: 8dp circles, fill #CBD5E1. Dot 4 (active, this page): pill 24dp wide 8dp tall, background #4338CA.
-
-**Component 13 - Button** (bottom action bar, FULL WIDTH of the bar inside 24dp insets at every width, top margin 16dp, 48dp tall, 999dp corner radius pill): Filled primary button "Allow and get started" Outfit SemiBold 16sp #FFFFFF, background #4338CA, label centred. on_click action allow_all_and_finish.
-
-**Component 14 - Outlined Button** (bottom action bar, directly below Component 13, top margin 12dp, bottom 16dp plus safe-area inset, 48dp tall, 999dp corner radius pill, identical width to Component 13): Outlined button "Continue without sharing" Outfit SemiBold 16sp #4338CA, transparent fill, border 1dp #94A3B8, label centred. As prominent in height and width as Component 13, never a text link, never greyed. on_click action continue_with_choices.
-
-Responsive layout: phone-first single column at compact width; the Hero is hidden at compact and md; the scrolling area holds Components 3 to 11 and the fixed bottom bar holds Components 12 to 14 at full content width. At md: (medium) the column is centred with a comfortable max content width. At lg: (expanded) the content width is capped wider, the scrolling area becomes a two-column row with the Hero on the start half and Components 3 to 11 on the end half, and the fixed bottom bar sits ONLY under the end (text) column, the space under the Hero stays empty. No fixed-width root element, no max-width cap at phone width.
-
-DO NOT use em-dash anywhere in text. DO NOT make any headline >3 lines or any subtitle >25 words. DO NOT break the page theme between sections. DO NOT place light text on light buttons or dark text on dark buttons.
-
-The indigo #4338CA on the active dot, the pinned primary button and the inline agreement links anchors the privacy moment in a calm, trustworthy register, while the emerald #D1FAE5 card reassures the officer that client data never travels and both choices stay equally easy.
+Return ONLY when all 10 checkpoints pass.
 
 ↑↑↑ MOCKUP PROMPT

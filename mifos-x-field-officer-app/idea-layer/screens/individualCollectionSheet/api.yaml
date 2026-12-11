@@ -1,0 +1,87 @@
+# individualCollectionSheet — API contract. IMPORTED from source 2026-12-10.
+# Verified against mifos-bank-1's own Swagger (fineract.json 1.17.0-SNAPSHOT) and live calls through the gateway.
+
+schema_version: "3.1"
+feature: individualCollectionSheet
+screen_id: individualCollectionSheet
+status: imported
+
+endpoints:
+  - id: getOffices
+    method: GET
+    path: offices
+    used_by: newCollectionSheet
+  - id: getStaff
+    method: GET
+    path: "staff?officeId={officeId}"
+    used_by: newCollectionSheet
+  - id: generateIndividualCollectionSheet
+    method: POST
+    path: "collectionsheet?command=generateCollectionSheet"
+    requires_permission: [READ_COLLECTIONSHEET]
+    request: { body: { dateFormat: "dd MMMM yyyy", locale: en, officeId: Int, staffId: "Int?", transactionDate: String } }
+    response:
+      type: IndividualCollectionSheet
+      fields_used: [dueDate, "clients[].clientId", "clients[].clientName", "clients[].loans[]", paymentTypeOptions]
+      loan_fields: [loanId, accountId, productShortName, currency, principalDue, interestDue, feeDue, principalPaid, interestPaid, feePaid]
+      note: >
+        No totalDue in this response (verified 2026-12-10). Dues are already net of payments and include every
+        installment due up to transactionDate (arrears). Savings entries carry only depositAccountType on mifos-bank-1.
+    store: CollectionsheetIndividual (NETWORK_WITH_CACHE)
+  - id: saveIndividualCollectionSheet
+    method: POST
+    path: "collectionsheet?command=saveCollectionSheet"
+    requires_permission: [SAVE_COLLECTIONSHEET]
+    request:
+      body:
+        dateFormat: "dd MMMM yyyy"
+        locale: en
+        transactionDate: String
+        actualDisbursementDate: "String?"
+        bulkRepaymentTransactions: "[{loanId, transactionAmount, paymentTypeId?, accountNumber?, checkNumber?, routingCode?, receiptNumber?, bankNumber?}]"
+        bulkDisbursementTransactions: "[]"
+        bulkSavingsDueTransactions: "[]"
+    write_policy: OnlineRequired
+    after_success: "re-reads the sheet through its store so the pre-save sheet is never served as current"
+  # Data layer only — no screen yet (audit no-meeting-sheets)
+  - id: generateCentreCollectionSheet
+    method: POST
+    path: "centers/{centerId}?command=generateCollectionSheet"
+    request: { body: { calendarId: Int, transactionDate: String, dateFormat: String, locale: String } }
+    note: "verified live on mifos-bank-2 centre 5 (calendar 1): 200, top keys attendanceTypeOptions, dueDate, groups, loanProducts, paymentTypeOptions, savingsProducts"
+  - id: saveCentreCollectionSheet
+    method: POST
+    path: "centers/{centerId}?command=saveCollectionSheet"
+    write_policy: OnlineRequired
+  - id: generateGroupCollectionSheet
+    method: POST
+    path: "groups/{groupId}?command=generateCollectionSheet"
+    request: { body: { calendarId: Int, transactionDate: String } }
+  - id: saveGroupCollectionSheet
+    method: POST
+    path: "groups/{groupId}?command=saveCollectionSheet"
+    write_policy: OnlineRequired
+    request_note: "mandatory calendarId, transactionDate, actualDisbursementDate; optional clientsAttendance"
+
+# ──────────────── D12/D13 redesign (2026-12-10, FR-COL-01..08) ────────────────
+redesign:
+  reads:
+    - id: meetingsToday
+      calls: "GET centers?officeId&staffId + GET centers/{id}?associations=groupMembers,collectionMeetingCalendar (and groups the same way)"
+      note: "a meeting is today when collectionMeetingCalendar.nextTenRecurringDates holds today; Home's Next stop already reads this"
+    - id: todaySheet
+      calls: "generateIndividualCollectionSheet (officeId, staffId when the user has a staff record, transactionDate = today)"
+    - id: meetingSheet
+      calls: "generateCentreCollectionSheet / generateGroupCollectionSheet (calendarId = the meeting's calendar, never 0)"
+  writes:
+    - id: saveRun
+      calls: "saveIndividualCollectionSheet | saveCentreCollectionSheet | saveGroupCollectionSheet"
+      body: "only the people marked Paid or Part (Not paid posts nothing); meeting runs add clientsAttendance"
+      write_policy: OnlineFirstThenOutbox
+      policy_note: >-
+        Send at once. MutationResult Blocked(OFFLINE) or a network failure → keep the run in the outbox (Sync & drafts).
+        Before a late send: regenerate the sheet for the run's date and drop any loan whose amountDue fell below the
+        queued amount (already collected elsewhere), reporting it. A 4xx is shown, not queued, not retried.
+  fixes:
+    - "calendarId must be the meeting's calendar — the as-built default 0 is removed"
+

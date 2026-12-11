@@ -1,12 +1,12 @@
 ---
-ui_yaml_sha: caca124ad22d8a7ad5a294b9446fbff54ffe7a78e7feafe414b9cb8932d96bca
+ui_yaml_sha: cf90376515e94a70ea940783898db157853263e9b3db00c3383773923275cbf7
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
-app_shell_hash: 89077f8f960080911cf9c2b934ba619c11591fcb24da55987a5a1bb79f349739
-design_read_hash: 
-content_hash: fcc272c41d80ad960ea065a0ee123a1f0fbeeac6c33ce5464990eec5b9a09526
+app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
+design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
+content_hash: 1ceaac8a33a7aee0d86556731f467fdfb43d6dc6dca646d34df6b8fa19c54777
 
-design_read_aesthetic: taste-default
-design_read_dials: {variance: 7, motion: 6, density: 4}
+design_read_aesthetic: minimalist-ui
+design_read_dials: {variance: 3, motion: 2, density: 6}
 aesthetic_variant_override: null
 archetype: list_screen
 
@@ -20,36 +20,89 @@ design_system_id: '9551377288795375599'
 generated_by: stitch-prompt-build.ts v2.1.0
 prompt_template_version: stitch-per-state-v3.1.0
 craft_rules_version: v1.5.0
-polished_by: claude-in-session (Step 2 POLISH, source = screens/offlineSync/ui.yaml + preview/syncing.html; responsive mandate RULE-MOCKUP-RESPONSIVE-001)
 ---
 
 # offlineSync — syncing state
 
-> Polished from screens/offlineSync/ui.yaml @ SHA 3b613c0d81bdb2c1 + the approved preview tier.
+> Auto-generated from screens/offlineSync/ui.yaml @ SHA 38cfa2936465a61f
 > Stitch DesignSystem: 9551377288795375599
+> DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
 ↓↓↓ MOCKUP PROMPT
 
-Design the syncing state of the Offline sync screen for **Mifos X Field Officer**, a microfinance field-officer app that keeps centres, groups and clients on the device so the officer can work where there is no signal. Material 3 light theme, responsive layout (phone is the compact reference, not the canvas), the design system's own type scale (do not change the font). Responsive: fluid full-width layout with no fixed-width root and no phone-width max-width cap; use Tailwind md:/lg: breakpoints. Compact (<600dp): one column in the order Summary, Active Job, On this device, Sync, cards full width minus 16dp insets, extended FAB bottom-right. Medium (600-840dp): two-column list-detail, a left column about 360dp wide stacking Summary, Active Job and Sync, and a right column filling the rest with the On this device card, 24dp gutters. Expanded (>=840dp): the same two columns centred in a content area capped near 1200dp, left column 400dp, the inventory rows wider with their progress bars stretching; the FAB stays bottom-right of the content area.
+> Brand: "Offline sync" — use this EXACT string for any header, app-bar, or splash title; do not invent alternate app names.
+> This screen has NO bottom navigation bar, no tabs, no drawer, no FAB. Its ONLY app chrome is the top app bar described in ## Shell. DO NOT invent any other chrome.
+> Only elements that navigate or perform an action may look tappable (cursor, ripple, pressed state). DO NOT add tap affordances to decorative content — page titles, section headings, avatars, standalone icons, badges, and static labels are NOT interactive.
+> The concrete figures below are REALISTIC SAMPLE (demo) data, not fixed values — render believable content of the same KIND and MAGNITUDE (currency amounts, counts, percentages, names, timestamps). Exact reproduction is NOT required; realism and consistency ARE. Never use lorem, generic numbered placeholders, or empty content.
+> **EXCEPTION — RENDER VERBATIM, NEVER SUBSTITUTE.** The licence above does NOT apply to any of the following, which must appear EXACTLY as declared, character for character, or be omitted entirely: emergency / crisis / helpline numbers and shortcodes (e.g. 988, 741741) and the ORGANISATION NAMES attached to them · legal, consent, privacy and medical-disclaimer text · medication names and dosages · security codes, auth codes and account identifiers. For these, a plausible substitute is a FABRICATION, not realism: inventing or renaming a crisis line sends a person in danger to something that does not answer. If such a value is absent from the declared data, render the element EMPTY and leave it visibly unresolved — never fill the gap with an invented one.
+> **NO INVENTED CLAIMS OR CONTENT.** Render only what the Composition, Layout, Shell and demo data below declare. Do NOT add: rankings or superlatives ("#1", "best", "most trusted"), guarantees or percentages ("100% fit", "zero fee", "on-time guarantee"), certifications, approvals or permits, awards, testimonials or ratings, copyright lines, years or legal entity names, navigation items, footer links, sections, badges or features not listed, and product, vehicle or brand model names not given. If space remains, leave it as calm whitespace; never fill it with invented copy.
 
-Palette: background #FAFAFB, surface #FFFFFF, onSurface #0F172A, onSurfaceVariant #475569, primary #4338CA, onPrimary #FFFFFF, primaryContainer #E0E7FF, onPrimaryContainer #1F1D75, secondary #059669, secondaryContainer #D1FAE5, tertiary #D97706, tertiaryContainer #FEF3C7, error #DC2626, outline #94A3B8, outlineVariant #CBD5E1.
+## Archetype: list_screen
 
-Shell: this is a Settings sub-screen. Top app bar with a back arrow and the title only, spanning the full window width. NO bottom navigation bar, NO drawer. One extended FAB.
+## Layout
+- type: scrollable_column
+- padding: default
+- alignment: start
+- responsive: any multi-column region MUST be mobile-first and collapse to a single column at narrow/phone widths — never a fixed multi-column grid with no single-column fallback.
 
-**Component 1 - Top App Bar** (64dp tall, full width, background #FAFAFB): back arrow #475569, title "Offline sync" semibold title-large #0F172A.
+## Composition (top → bottom)
+1. **header** (#summary_header) — title: "Offline sync", subtitle: "Last synced 2 h ago · next in ~4 h", right_actions: [Sync now]
+2. **card** (#active_job_card) — title: "Downloading 2 records", right_actions: [Cancel]
+3. **card** (#refresh_mode_card) — title: "Refresh", subtitle: "Your records sync only when you tap Sync now — do it before you head out.|refresh_automatic_note"
+4. **list** (#offline_records_section) "On this device" — 5 items: "Arin Savings", "Centro Arin", "MARIPOSAS MONARCAS", "Las Margaritas", "Girasoles" —  — on_click: { action: open_record }
+5. **fab** (#add_records_fab) — label: "Add records", on_click: { action: add_records }
+6. **text** (#first_run_title) — title: "Get ready for offline"
+7. **text** (#first_run_body) — value: "Download what you need for today so you can work in villages without signal."
+8. **list** (#first_run_contents) — 4 items: "Offline sync", "Refresh", "Downloading 2 records", "Done · 1,037 synced · 3 failed"
+9. **text** (#first_run_size) — value: "About %1$s · best on Wi-Fi"
+10. **button** (#download_now_button) — label: "Download now", on_click: { action: start_first_run_download, target: first_run_downloading }
+11. **text_button** (#later_button) — label: "Later", on_click: { action: skip_first_run, target: applock }
+12. **text** (#first_run_progress_line) — value: "%1$d of %2$d clients · %3$s of %4$s"
 
-**Component 2 - Summary Card** (16dp radius, surface #FFFFFF, 1dp #CBD5E1 border, 16dp padding): chips "Online, Wi-Fi" (#D1FAE5) and "Syncing 2" (#E0E7FF, sync icon). Three level tiles in one row: "2" Centres, "5" Groups, "43" Clients. Caption "Automatic, every 6 h, next at 16:00". Full-width 48dp pill button "Syncing..." disabled (#E2E8F0 fill, #94A3B8 label).
+## State-specific behavior
+- Custom state "Syncing" — render per the composition below.
 
-**Component 3 - Active Job Card** (2dp #4338CA border with a faint indigo glow, 16dp padding): 40dp #E0E7FF icon tile with a rotating sync icon, title "Downloading 2 records" semibold, subtitle "Arin Savings, Irving Zamora", trailing outlined pill button "Cancel". An 8dp rounded progress bar at 30% in #4338CA on #E2E8F0. A line "312 of 1,040 reads" with "~3 min left" right aligned. A step list: "Templates and products" done (check #059669, "7"), "Las Palomas, client loans" in progress (download icon #4338CA, "group 1 of 2"), "Irving Zamora" queued (#94A3B8).
+## Content source manifest
+- ui.yaml#/components[#offline_records_section].properties.items[0..4]
+- demo-data.items[0..3]
 
-**Component 4 - On this device Card** (list_screen archetype): heading "On this device", Chip Row "Centres 2" selected, "Groups 5", "Clients 43". Rows: "Arin Savings", "2 groups, 11 clients", status "Syncing... 38%" #4338CA with a thin 4dp progress bar under it; "Centro Arin", "3 groups, 31 clients, 74 accounts", status "Synced 2 h ago" #059669, trailing refresh icon and expand chevron.
+## Components (vocabulary used in this prompt)
+- button
+- card
+- fab
+- header
+- list
+- text
+- text_button
 
-**Component 5 - Sync Card**: segmented control with "Automatic" selected. Label "Re-sync your records", then interval chips "Every 1 h", "Every 6 h" (selected, #E0E7FF with #4338CA border), "Every 12 h", "Every 24 h". Two switch rows: "Wi-Fi only" ON (#4338CA track) and "Only while charging" OFF. Info line "Syncing downloads a lot of data. Only the records you chose come to this device."
+## Shell (app-shell resolved for this state)
+- This screen shows NO bottom navigation, NO tabs and NO drawer.
+- Top app bar: SHOWN, title "Offline sync", leading back icon button. Render it as the screen's header row above the composition.
+- Render NO other app chrome.
 
-**Component 6 - Extended FAB** (56dp, 16dp radius, #E0E7FF, bottom-right): plus icon and "Add records".
+## Tokens (design-tokens roles consumed)
+- Colors: primary / secondary / surface / on-surface / on-surface-variant / error (M3 standard roles).
+- Typography: body-large / title-large (M3 standard roles).
+- Spacing: gap.sm / gap.md / gap.lg.
+- ALL token references are by name from the uploaded design system — no hex literals, no inline size values.
 
-DO NOT add a hero banner, percentages other than the job and row progress, or any "ready" score. DO NOT show uploads, payloads, queues or pending transactions; this screen only downloads. DO NOT render a bottom navigation bar or invent sections. DO NOT use em-dash characters anywhere.
+## Self-Validation Checklist (MANDATORY)
 
-Focused and reassuring: one indigo-outlined job card carries the live motion while everything else stays calm white, so the officer sees progress without the screen feeling busy.
+Before returning the rendered mockup, verify ALL of these are true. If any fails, FIX the output and re-render.
+
+- [ ] **Per-state shape:** the render shows ONLY this state ("syncing"). Do not blend multiple states into one mockup.
+- [ ] **Realistic content:** every text label and data point is realistic, believable, and consistent with the ILLUSTRATIVE sample content above (this project's own domain). Figures may differ from the samples as long as they are realistic and of the same kind/magnitude — verbatim reproduction is NOT required. NO lorem, NO generic numbered placeholders, NO empty strings.
+- [ ] **Token fidelity:** colors come from the uploaded design system (primary/secondary/surface/etc.) by name; spacing comes from declared scale tokens. No invented hex codes, no invented size literals.
+- [ ] **Component vocabulary:** every component in the render maps to a named design-system component (Card, FAB, BottomBar, etc.) — no invented or off-system components.
+- [ ] **Archetype honored:** the layout follows the "list_screen" archetype skeleton — composition order top → bottom matches the Composition section.
+- [ ] **App-shell parity:** if a bottom nav, top app bar, or FAB appears in the render, it matches the resolved shell from the app-shell config. Shell elements are either present-and-consistent OR absent — never partial.
+- [ ] **Every affordance leads somewhere:** each button, link, tab and card that LOOKS interactive resolves to a real destination — a route in this project or a section on this page. Nothing is decorative-but-clickable, and nothing points at a page that does not exist.
+- [ ] **No em-dashes:** copy you write contains NO em-dash character. Use a colon, a comma, or a full stop instead — including inside <title>, headings, and any separator between a page name and the brand name. Copy quoted in this prompt is reproduced VERBATIM, punctuation included; never reword declared text to satisfy this check.
+- [ ] **One shape system:** corner radii come from at most THREE distinct values across the whole render. Do not mix many radii.
+- [ ] **Responsive, phone-first (RULE-MOCKUP-RESPONSIVE-001):** design the compact phone layout first, then widen it — Tailwind md: (medium) turns it into two columns or list-detail as the screen spec's tablet layout describes, lg: (expanded) caps content width and adds columns. No fixed-width root and no phone-width max-w cap; a single stacked column at every width is a fail.
+
+If any of these fail and the fix isn't clear → halt rendering and surface "Self-validation failed at: {checkpoint}."
+
+Return ONLY when all 10 checkpoints pass.
 
 ↑↑↑ MOCKUP PROMPT

@@ -1,7 +1,7 @@
 # Release 1 screen design: one feature at a time
 
 **Date:** 2026-12-07 · **Epic:** MIFOSAC-824 · **Replaces:** the single design story MIFOSAC-830 and the spec story
-MIFOSAC-807, which become umbrellas · **Status:** tickets created 7 Dec (MIFOSAC-857…876); design direction final (MIFOSAC-803)
+MIFOSAC-807, which become umbrellas · **Status:** tickets created 7 Dec (MIFOSAC-857…876), D2a added 8 Dec (MIFOSAC-877); design direction final (MIFOSAC-803); D1 merged, D2 / D2a / D3 / D4 approved 8 Dec, D5 approved 9 Dec (tickets close when merged); app name stays MifosXDroid; one progress indicator (Mifos overlay on submit, screen-shaped shimmer for loading); next: D6
 
 ## Decisions this plan builds on
 
@@ -44,11 +44,12 @@ Designs must be approved before the build week that needs them. The build weeks 
 
 | # | Jira | Feature | Build story | Approve by | Hours |
 |---|---|---|---|---|---:|
-| D1 | [MIFOSAC-857](https://mifosforge.jira.com/browse/MIFOSAC-857) | Onboarding, per platform ✅ approved 7 Dec | 831 | 8 Dec | 2 |
-| D2 | [MIFOSAC-858](https://mifosforge.jira.com/browse/MIFOSAC-858) | Sign-in, server and first-run download | 831 | 9 Dec | 3 |
-| D3 | [MIFOSAC-859](https://mifosforge.jira.com/browse/MIFOSAC-859) | App lock: passcode, fingerprint / face unlock, auto-lock | 728, 730, 433 | 9 Dec | 2 |
-| D4 | [MIFOSAC-860](https://mifosforge.jira.com/browse/MIFOSAC-860) | App shell and Home (finalise all roles, tablet, avatar menu) | 831 | 9 Dec | 2 |
-| D5 | [MIFOSAC-861](https://mifosforge.jira.com/browse/MIFOSAC-861) | Global search | 831 | 10 Dec | 2 |
+| D1 | [MIFOSAC-857](https://mifosforge.jira.com/browse/MIFOSAC-857) | Onboarding, per platform ✅ approved and merged 7 Dec (#2715) | 831 | 8 Dec | 2 |
+| D2 | [MIFOSAC-858](https://mifosforge.jira.com/browse/MIFOSAC-858) | Sign-in, server and first-run download ✅ approved 8 Dec (variant C) | 831 | 9 Dec | 3 |
+| D2a | [MIFOSAC-877](https://mifosforge.jira.com/browse/MIFOSAC-877) | Server configuration: your own servers, then demo instances ✅ approved 8 Dec | 831 | 9 Dec | 2 |
+| D3 | [MIFOSAC-859](https://mifosforge.jira.com/browse/MIFOSAC-859) | App lock: passcode, fingerprint / face unlock, auto-lock ✅ approved 8 Dec | 728, 730, 433 | 9 Dec | 2 |
+| D4 | [MIFOSAC-860](https://mifosforge.jira.com/browse/MIFOSAC-860) | App shell and Home (finalise all roles, tablet, avatar menu) ✅ approved 8 Dec | 831 | 9 Dec | 2 |
+| D5 | [MIFOSAC-861](https://mifosforge.jira.com/browse/MIFOSAC-861) | Global search ✅ approved 9 Dec | 831 | 10 Dec | 2 |
 | D6 | [MIFOSAC-862](https://mifosforge.jira.com/browse/MIFOSAC-862) | Sync & offline panel | 831 | 10 Dec | 2 |
 | D7 | [MIFOSAC-863](https://mifosforge.jira.com/browse/MIFOSAC-863) | Create sheet and All actions | 831 | 10 Dec | 1 |
 | D8 | [MIFOSAC-864](https://mifosforge.jira.com/browse/MIFOSAC-864) | Clients directory (Clients · Groups · Centres) | 832, 833 | 11 Dec | 3 |
@@ -64,10 +65,11 @@ Designs must be approved before the build week that needs them. The build weeks 
 | D18 | [MIFOSAC-874](https://mifosforge.jira.com/browse/MIFOSAC-874) | Notes and documents with camera | 838 | 22 Dec | 2 |
 | D19 | [MIFOSAC-875](https://mifosforge.jira.com/browse/MIFOSAC-875) | Inbox: waiting for approval | 840 | 23 Dec | 2 |
 | D20 | [MIFOSAC-876](https://mifosforge.jira.com/browse/MIFOSAC-876) | Reports | 839 | 23 Dec | 2 |
-| | | **Total** | | | **48** |
+| | | **Total** | | | **50** |
 
-The 48 hours replace the earlier 32 hours for MIFOSAC-830 (20) and MIFOSAC-807 (12). The difference is the content
-specification and the review round each feature now gets. The December total moves from 335 to 351 hours for design, plus the app-lock build (below).
+The 50 hours replace the earlier 32 hours for MIFOSAC-830 (20) and MIFOSAC-807 (12). The difference is the content
+specification and the review round each feature now gets. The December total moves from 335 to 353 hours for design, plus the app-lock build (below).
+D2a (2h) was split out of D2 on 8 Dec, so server configuration gets its own content proposal and review.
 
 ## The tickets
 
@@ -136,6 +138,8 @@ specification and the review round each feature now gets. The December total mov
   - **Platforms:** the same page on mobile, desktop and web, in the D1 visual system.
 - **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-811 · **Week:** fo-1.0-w1 · **Estimate:** 2h (+1h privacy page)
 
+- **Done.** Built and merged 7 Dec in [openMF/mifos-x-field-officer-app#2715](https://github.com/openMF/mifos-x-field-officer-app/pull/2715)
+  (`ec8e0fb`), all checks green, checked on a physical Android device; MIFOSAC-857 closed 8 Dec.
 - **Approved 7 Dec 2026.** 13 screens in the Stitch project [*Mifos Field Operations App*](https://stitch.google.com/projects/7827654798820675169):
 
   | Platform | Screens |
@@ -156,10 +160,24 @@ specification and the review round each feature now gets. The December total mov
     - Desktop step 3: the character was missing.
 
 ### D2 · [MIFOSAC-858] Sign-in, server and first-run download
-- **Screens:** Sign in · Choose server/tenant · First-run "Get ready for offline". (The passcode and biometric setup that follows is D3.)
+- **Screens:** Sign in · First-run "Get ready for offline". (Choosing or adding a server is D2a; the passcode and
+  biometric setup that follows is D3.)
+- **Design direction (8 Dec):** three variants generated in the Home/Collect visual language (A Card · B Route ·
+  C List); the operator chose **C** — left-aligned logo tile, "Sign in", "Mifos X Field Officer · Mifos Initiative",
+  filled pill fields, the Sign in pill, and a "Server" section with one Home-style list row. The app name,
+  organization and logo come from `app-profile/app.yaml` (`store.title`, `org.name`, `icons/`), not from server
+  branding.
+- **Returning officer → Unlock, never sign-in (8 Dec, operator):** with a stored session the app always opens a clean
+  Unlock screen — avatar, "Welcome back, {name}", ONE platform-native unlock (Android fingerprint/face · iOS Face ID
+  / Touch ID · macOS Touch ID · Windows Hello · web passkey), "Use passcode instead", and "Not {name}? Sign in with
+  another account" as the only way back to the form. That screen is D3's lock screen (MIFOSAC-859), designed now;
+  sign-in's `biometric_ready` and `offline_passcode` states move there. Sign-in keeps: empty, signing in, field
+  error, rejected, locked, offline (first sign-in).
 - **Content:**
-  - Sign in shows the institution's logo and name (from branding), plus username and password.
-  - "Server" is a small text link showing the current tenant.
+  - Sign in shows the app icon tile, "Sign in" and "{app name} · {organization}" from `app-profile/app.yaml`
+    (variant C; no server branding is read), plus username and password.
+  - "Server" is a section with one list row: the tenant over the host, with a chevron. It opens the D2a server
+    screen.
   - The first run downloads the officer's offices, clients, today's meetings, products and their permissions, with
     a progress bar and the size.
 - **Shown only with:** everyone.
@@ -167,6 +185,38 @@ specification and the review round each feature now gets. The December total mov
 - **States:** wrong password · account locked · no network at sign-in (offline sign-in with the passcode only after
   a first online sign-in) · download paused or resumed.
 - **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-811 · **Week:** fo-1.0-w1 · **Estimate:** 3h
+
+### D2a · [MIFOSAC-877] Server configuration: demo instances and your own servers
+- **Why its own ticket (8 Dec):** anyone should be able to try the app on a published demo instance, and an
+  institution should be able to add its own Mifos X server and use it. Today the app caches the published
+  instances (with demo sign-ins per role) but keeps only one current server; there is no saved list of your own.
+- **Screens:** Servers (the list) · Add or edit server · Demo sign-ins for an instance · Switch server confirmation.
+- **Content:**
+  - Two sections, **your own servers first** (review, 8 Dec): demo instances are secondary.
+    - **Your servers:** the ones added on this device, directly under *In use*, followed by *Add server*.
+    - **Try a demo:** the published list, kept on the device so it works offline, in a quieter style below *Add
+      server*. Collapsed to one row ("Try a demo · 2 instances") while the officer has servers of their own;
+      expanded only when they have none. Each row shows the name, host, tenant and the roles you can try.
+  - The server in use is marked *In use*, with the signed-in user's name.
+  - Loading uses the Mifos Lottie loader, not skeleton rows.
+  - **Add server:** name, server URL (https by default), tenant ID. Port and API path sit under *Advanced* with the
+    usual defaults. *Test connection* checks that the server answers as Mifos X and the tenant exists before Save
+    is enabled. On phones it is a full-screen sheet (review, 8 Dec): close × · *Add server* · *Save* in the header,
+    no bottom buttons. On tablets and wider it is a centred dialog with the same header.
+  - **Demo instance:** *Try as {role}* (field officer, supervisor, …) fills the published demo sign-in for that role.
+- **Shown only with:** everyone. Opened from the *Server* link on sign-in (D2) and from Settings › Server. No
+  permission code is needed; it is used before sign-in.
+- **Actions:** Use this server · Add server · Test connection · Save · Edit · Delete (your own servers only, with
+  confirmation) · Try as {role}.
+- **States:**
+  - Loading · offline (the saved demo list with its last-updated time) · no servers of your own yet (empty, with
+    Add server).
+  - Test connection failed: unreachable · certificate problem · not a Mifos X server · tenant not found. Duplicate
+    server.
+  - Switching while signed in: confirm that you will be signed out. Changes not yet synced block the switch until
+    they sync or are discarded on purpose.
+  - An `http` address is allowed only with a clear warning. Passwords for your own servers are never saved.
+- **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-811 · **Week:** fo-1.0-w1 · **Estimate:** 2h
 
 ### D3 · [MIFOSAC-859] App lock: passcode, fingerprint / face unlock, auto-lock
 - **Screens:** Set passcode (create and confirm) · Turn on fingerprint or face unlock · Lock screen · Wrong
@@ -221,6 +271,38 @@ specification and the review round each feature now gets. The December total mov
 - **States:** no meetings today · nothing needs attention (a short positive line, not an empty box) · first sync
   still running.
 - **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-812 · **Week:** fo-1.0-w1 · **Estimate:** 2h
+- **Content proposal (8 Dec, for review):** what exists and what D4 adds. The two existing Stitch frames ("Home",
+  "Supervisor Home") are kept as they are; D4 designs the rest around them.
+  - **Field officer Home (exists, unchanged):** search bar with the sync icon and avatar inside · "Tue 6 Dec ·
+    3 meetings · ₹1,24,500 due" · *Next stop* card (centre, time, distance, amount due, clients; Start collection ·
+    Directions) · *Your actions*: up to 8 permitted round actions + *More* (opens All actions) · *Needs attention*:
+    overdue follow-ups, repayments due today, documents missing · *Waiting for approval*: items I submitted, with
+    who acts next · recent clients · *Your reports*, each marked "Works offline" or "Needs network". Navigation:
+    Home · Clients · Collect · Inbox · Reports, extended *Create* FAB.
+  - **Supervisor Home (exists, unchanged):** *Needs your action* (top 3 approvals, View all 12, Approve) · supervisor
+    actions (approve loans, activate clients, disburse, branch reports, transfer clients) · branch numbers
+    (collected %, PAR30, officers in the field) · branch reports. Navigation: Home · Clients · Inbox · Reports.
+  - **Report viewer Home (new):** read-only user (READ_CLIENT + reports). *Find a client* search with recent clients,
+    then *Your reports* (up to 3 pinned, with View all). Navigation: Home · Clients · Reports. No Create button, no
+    Collect, no Inbox — hidden, never disabled.
+  - **Tablet and desktop (new):** a navigation rail with labels and the Create FAB at the top (tablet, 600–1239dp);
+    a navigation drawer at 1240dp and wider. Home flows into two columns: left *Next stop* and *Your actions*;
+    right *Needs attention*, *Waiting for approval*, recent clients and reports. Supervisor and report viewer
+    follow the same rule.
+  - **Avatar menu (new):** tapping the avatar in the search bar opens a menu headed by the officer's name and
+    "username · office · tenant": Profile · Settings · Offline & sync · Path tracking · Help · Sign out (Sign out
+    opens the existing keep-or-clear dialog). Path tracking shows only where the build has it.
+  - **States (new):**
+    - *No meetings today* — the Next stop card becomes one line: "No meetings today" with the next meeting's day
+      (permission present, no data: the module stays, rule 3).
+    - *Nothing needs attention* — Needs attention becomes one positive line: "All caught up".
+    - *First sync still running* — one slim row under the search bar: "Getting your data ready · 52 of 124 clients"
+      with a thin progress line; tapping it opens Offline sync. Modules fill in as data arrives.
+    - *Sync failed* — the one Home alert the IA allows: a single line with Retry, until resolved.
+    - *Loading* is a Home-shaped shimmer (the Mifos overlay is only for submitting); *offline* changes only the sync
+      icon (amber), Home shows cached data.
+  - **Open question:** Home stays the six-module stack the approved frame shows (the 7 Dec "too empty" round
+    added it) rather than the earlier three-item Home. D4 keeps it unless the review says otherwise.
 
 ### D5 · [MIFOSAC-861] Global search
 - **Screens:** Search (suggestions and recent searches) · Results grouped by type · No results.
@@ -234,6 +316,33 @@ specification and the review round each feature now gets. The December total mov
 - **Actions:** open a result · filter by type · clear recent.
 - **States:** offline (searches downloaded data, with an "offline results" note) · no results · searching.
 - **Build:** MIFOSAC-831 · **Redesign:** MIFOSAC-812 · **Week:** fo-1.0-w1 · **Estimate:** 2h
+- **Content proposal (8 Dec, for review):** the as-built screen is imported (`screens/search`, from
+  `feature/home/search`). Today it is a primary-colour top bar, a text field you must submit, four filter chips, an
+  Exact match checkbox, a plain list (description over the raw type) and a + FAB for create. D5 replaces it:
+  - **Opening:** tapping Home's search bar opens Search with the field focused and the keyboard up (M3 search view,
+    full screen on phones). Back or the arrow returns to Home.
+  - **Before typing:** *Recent searches* (last 5, each removable, Clear all) and *Recently opened* (last 5 records
+    the officer opened, with a type icon). Nothing else.
+  - **Type chips:** All · Clients · Groups · Centres · Loans · Savings — only the types the user can read
+    (`READ_CLIENT`, `READ_GROUP`, `READ_CENTER`, `READ_LOAN`, `READ_SAVINGSACCOUNT`); no chips when only one type is
+    readable. Centres is new (results already open centre detail).
+  - **Searching:** starts after 2 characters and a short pause, as well as on the keyboard Search key (today it
+    waits for Submit). Results from data on the device show at once; server results join when they arrive. While
+    waiting, result-shaped shimmer rows.
+  - **Results grouped by type** with a header and count ("Clients · 4"), up to 3 rows per group and "See all 4"
+    (selects that chip). Each row: initials or type icon · name · account number · the parent (the client for a
+    loan or savings account, the centre for a group) · status chip (Active, Pending, Closed). Fineract's search
+    response has no office, so rows show the parent instead; office shows only for records already on the device.
+  - **Removed:** the Exact match checkbox (rarely useful; quotes are not supported by the API, so it simply goes)
+    and the + create FAB (Create lives on Home and All actions, D7).
+  - **States:** no results ("No matches for 'xyz'" + "Search all types" when a chip is selected) · offline (searches
+    data on the device, with one line "Offline · results from this device") · server error (device results stay,
+    one line with Retry) · no readable type at all (the search bar is not shown on Home, so the screen is never
+    reached).
+  - **Tablet and wide:** the same screen in a 720dp column with the navigation rail or drawer still visible; never a
+    phone column in a wide canvas.
+  - **Decided (operator, 8 Dec):** search as you type after 2 characters · Exact match dropped · create FAB dropped
+    from Search.
 
 ### D6 · [MIFOSAC-862] Sync & offline panel
 - **Screens:** The sync icon's five states · the "Sync & offline" bottom sheet · Download for offline (choose

@@ -1,54 +1,92 @@
-# serverConfig — API contract. IMPORTED from source 2026-10-02.
-# This screen makes NO network calls. That is the whole point of recording it: a reader who assumes
-# "server configuration" implies a connectivity test would be wrong, and the absence is deliberate.
+# serverConfig — API contract. IMPORTED from source 2026-10-02 (local writes only).
+# ENRICHED 2026-12-08 for D2a (MIFOSAC-877): the screen now READS the published demo instance list (existing
+# ServerInstanceApi, Supabase app_server_config) and CALLS the candidate server once per Test connection. It still
+# never sends a password anywhere — the demo sign-ins are published values filled into the sign-in form.
 
 schema_version: "3.1"
 feature: serverConfig
 
-endpoints: []    # none — see local_writes
+endpoints:
+  - id: listDemoInstances
+    source: supabase
+    access_point: lwmswhoxvvoagzkqxiyd            # the app_server_config project (existing access point)
+    client: "core/network ServerInstanceApi.fetchInstances(app)"
+    request: { table: app_server_config, filter: "enabled AND supported_apps ∋ '{app id}'", order: sort_order }
+    response:
+      type: "List<RemoteServerInstanceDto>"
+      fields: [label, protocol, endpoint, path, port, platform_tenant_id, is_default, supported_apps, demo_accounts]
+      demo_accounts: "List<{ role, username, password }> — PUBLISHED demo sign-ins, safe to show and fill; never an officer's own credentials"
+    store: "ServerInstancesStore — NETWORK_WITH_CACHE (Room ServerInstanceEntity, fetchedAtMs kept for 'Updated …')"
+    auth: publishable_key
+    offline: "served from the Room cache with its fetch time; refresh when back online"
+    errors:
+      network: "keep the cached list; if none, the error state with Retry"
+      unconfigured: "isConfigured false → the bundled list (InstancesConfig) is shown, labelled as such"
+    requires_permission: null                     # pre-auth
 
-# ──────────────── LOCAL WRITES ────────────────
+  - id: testConnection
+    source: candidate_server                      # whatever address the officer typed — not a declared access point
+    client: "core/network ServerProbe (new, D2a build) — plain Ktor client, no auth header, 10 s timeout, certificate validation ON"
+    steps:
+      - id: reach_mifos
+        request: "GET {protocol}{host}:{port}/fineract-provider/actuator/health"
+        pass_when: "HTTP 200 with a JSON body whose status is UP"
+        fallback_when_gateway: "GET {protocol}{host}:{port}{apiPath} answering with a Fineract error envelope (developerMessage / httpStatusCode) also counts as Mifos X — the field gateway (apis.mifos.community/1.0/field/v1/) does not expose actuator"
+      - id: resolve_tenant
+        request: "GET {protocol}{host}:{port}{apiPath}authentication — header Fineract-Platform-TenantId: {tenant}, no credentials"
+        pass_when: "HTTP 401/403 asking for credentials (the tenant resolved)"
+        fail_when: "a tenant error from Fineract (invalid tenant identifier)"
+    to_confirm_in_build: >
+      The exact health path and the invalid-tenant response shape must be measured against Fineract (develop) and the
+      field gateway during MIFOSAC-831 and pinned in ServerProbe tests; the classification below is the contract.
+    result:
+      ok: "{ mifos: true, tenant: true }"
+      failures:
+        unreachable: "DNS failure, connection refused or timeout"
+        certificate: "TLS handshake / certificate validation failure — NEVER retried insecurely"
+        not_mifos: "reachable but neither step looks like Fineract"
+        tenant_not_found: "Fineract reached, tenant rejected"
+        duplicate: "local check before any call — same host + port + apiPath + tenant already saved"
+    requires_permission: null
+    sends_credentials: false
+
 local_writes:
   - id: updateServerConfig
     target: "ProjectPreferencesRepository.updateServerConfig(ServerConfig)"
     store: plainSettings
     key: "fineract.server_config"
     policy: local_only
-    policy_why: >
-      Device state, not server state. There is no server to agree with — this IS the setting that
-      decides which server exists. No MutationGateway, no offline queue, no conflict.
-    payload:
-      protocol: string
-      endPoint: string
-      apiPath: string
-      port: string
-      tenant: string
+    policy_why: "device state — decides which server exists; no MutationGateway, no offline queue"
+    payload: { protocol: string, endPoint: string, apiPath: string, port: string, tenant: string }
+  - id: saveOwnServer
+    target: "ServerConfigRepository.saveOwnServer(OwnServer)"
+    store: room
+    table: own_server
+    payload: { id: "uuid", name: string, protocol: string, endPoint: string, apiPath: string, port: string, tenant: string, testedAtMs: long }
+    excludes: [password, username, token]
+    policy: local_only
+  - id: deleteOwnServer
+    target: "ServerConfigRepository.deleteOwnServer(id)"
+    store: room
+    table: own_server
+    guard: "refused for the server in use while signed in"
 
-# ──────────────── WHAT IT CONFIGURES (and currently does not) ────────────────
-configures:
-  intended_consumer: "the Fineract HTTP client's base URL + tenant header"
-  actual_consumer: null
-  status: NOT_WIRED
-  detail: >
-    The saved ServerConfig is read back by this screen and by ProjectPreferencesRepository.instanceUrl,
-    but NOT by the HTTP client. Requests resolve against AppAccessPoints — generated at build time
-    from app-profile/app.yaml#network.access_points — so protocol/host/port/path/tenant on the wire
-    come from the build, not from this screen.
-  evidence: >
-    Measured 2026-10-01: the shipped access point declared base_path `fineract-provider/api/v1/`
-    and tenant `default`, while ServerConfig.DEFAULT declared `/1.0/field/v1/` and `mifos-bank-1`.
-    Sign-in 404'd until the ACCESS POINT was corrected; changing the screen would have done nothing.
-  required_to_wire:
-    - "a DynamicUrlConfigProvider backed by the saved ServerConfig"
-    - "the tenant declared `runtime:` in app-profile so AuthHeaderBridge-style resolution applies"
-    - "ktorfitFor threading a provider through — a core-base/network change (upstream)"
-
-# ──────────────── READS ────────────────
 reads:
   - id: current_config
     source: "ProjectPreferencesRepository.serverConfig"
     shape: ServerConfig
-    note: "seeds the form; falls back to ServerConfig.DEFAULT when nothing is stored"
+  - id: own_servers
+    source: "ServerConfigRepository.ownServersStream()"
+    shape: "List<OwnServer>"
+  - id: pending_changes
+    source: "the offline outbox count (Sync & Drafts) — gates switching (FR-SRV-05)"
+    shape: Int
+
+configures:
+  intended_consumer: "the Fineract HTTP client's base URL + tenant header"
+  actual_consumer: null
+  status: NOT_WIRED
+  blocks: "D2a build (MIFOSAC-831) — see ui.yaml#known_gaps.config-does-not-reach-the-client"
 
 defaults:
   DEFAULT:
@@ -57,10 +95,11 @@ defaults:
     apiPath: "/1.0/field/v1/"
     port: "443"
     tenant: "mifos-bank-1"
-    note: "must stay equal to the `mifos` access point — a user who repairs their settings with Use defaults must land on a working server"
+    note: "must stay equal to the `mifos` access point"
   LOCALHOST:
     protocol: "http://"
     endPoint: "localhost"
     apiPath: "/fineract-provider/api/v1/"
     port: "8080"
     tenant: "default"
+    note: "no longer a button — a developer adds it as an own server (http warning applies)"

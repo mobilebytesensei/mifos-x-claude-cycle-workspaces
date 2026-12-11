@@ -1,145 +1,615 @@
-# serverConfig — UI contract. IMPORTED from source 2026-10-02, not authored.
-# Fields, validation and actions READ from UpdateServerConfigScreen.kt + UpdateServerConfigEvent.kt
-# + UpdateServerConfigViewModel.kt at 6b66e8a43, reconciled against the shipped port.
+# serverConfig — UI contract. IMPORTED from source 2026-10-02 (single server form).
+# ENRICHED via /idea-feature-enrich serverConfig 2026-12-08 — D2a (MIFOSAC-877, materialized by /idea-evolve →
+# /idea-plan-add enhance serverConfig): the single form becomes server configuration management — published demo
+# instances ("Try as {role}") and the officer's own servers (Test connection before Save, edit, delete), an In use
+# marker, safe switching that never loses unsynced work. FR-SRV-01..07. Visual system: D1 (Stitch project
+# 7827654798820675169). Design source tier: Stitch once the D2a screens are generated (RULE-UI-SOURCE-001 US9) —
+# this file holds structure + behaviour.
 
 schema_version: "3.1"
 screen_id: serverConfig
 name: Server configuration
-status: imported
+status: enriched
+archetype: settings            # grouped sections (Demo instances · Your servers), opened from Settings › Server
+ingress: [signin.server_link, onboarding.connect_instance_link, settings.server_row, profile.server_settings]
 
-feature_profile:
-  combo_id: form_submit
-  facets: [form, settings, submit]
+design_source:
+  tier: stitch
+  project: "https://stitch.google.com/projects/7827654798820675169"
+  approved: null               # set when the D2a screens are approved (MIFOSAC-877)
+  visual_system: D1            # onboarding character, tonal surfaces, indigo #4338CA, amber, emerald, Outfit
+
+shell:
+  bottom_navigation_visible: false
+  top_app_bar_visible: true    # back arrow + "Server" title
+  fab_visible: false
+  drawer_accessible: false
+
+business_logic:                # STEP 5.AUTHOR-LOGIC — authored 2026-12-08 for D2a
+  kind: composite
+  processing_kind: on_demand
+  library_refs: []
+  external_library_refs: [ktor-client, room, multiplatform-settings]
+  required_modules: [core/data, core/database, core/datastore, core/network, core/model, core/store]
+  required_modules_source: "IDEA_LAYER_SCHEMA_GUIDE.md#kind-required-modules-map"
+  required_modules_authored_at: "2026-12-08T00:00:00Z"
+  description: "Lists two kinds of Mifos X server. Demo instances come from the published app_server_config table through ServerInstancesStore (network with a Room cache, filtered to this app, kept with its fetch time so the list works offline); each carries its published demo sign-ins per role. The officer's own servers are rows in a local Room table (name, protocol, host, port, API path, tenant; never a password). A server can be saved only after Test connection reaches its public Fineract health endpoint and resolves the tenant. Choosing a server writes the active ServerConfig to ProjectPreferencesRepository, which the HTTP client reads at runtime. While signed in, switching first asks to sign out and is refused while the offline outbox has waiting changes, so no unsynced work is lost."
+  description_author: "claude-via-idea-feature-enrich"
+  description_authored_at: "2026-12-08T00:00:00Z"
+
+feature_profile:               # STEP 5.PROFILE
+  combo_id: read_local_list
+  facets: [content, offline]
   archetype: screen-content
-  store_archetype: OFFLINE_LOCAL_ONLY   # writes to preferences; no network, no Store
+  store_archetype: NETWORK_WITH_CACHE   # demo list = ServerInstancesStore (Supabase → Room); own servers = local Room writes
   recipe_ref: FEATURE_LAYER_BUILD_GUIDE
   heal: auto
-  profile_hash: imported-from-source
+  profile_hash: "enriched-2026-12-08-d2a"
+  note: "own-server add/edit/delete are submit_local_write-shaped writes on the same Room table; no server outbox (device state, not server state)"
 
 # ──────────────── STATES ────────────────
-# The original had no state enum — it held a mutableStateOf(ServerConfig) plus five independent
-# error flows. These states are the behaviour those flows produced, named.
-states: [editing, field_invalid, saved]
-initial_state: editing     # ES3: a form screen with no api-backed read starts at content
+states: [loading, content, empty_own, offline, add_form, test_passed, test_failed, switch_confirm, switch_blocked, error]
+initial_state: loading         # ES2 — reads the demo list (network with cache) and the local servers
 
 state_detail:
-  - id: editing
-    description: "fields populated from the stored config; no errors"
-    components: [protocol_field, endpoint_field, api_path_field, port_field, tenant_field, use_defaults, use_localhost, save]
+  - id: loading
+    kind: loading
+    description: "first open with no saved demo list yet — the top app bar renders at once and the content area shows a shimmer skeleton shaped like the server list (NFR-PROG-02, operator 2026-12-08: loading data = screen-shaped shimmer; the Mifos Lottie is only for submitting)"
+    components: [top_app_bar, loading_skeleton]
 
-  - id: field_invalid
-    description: "one or more fields fail their rule — error renders ON the field"
-    components: [protocol_field, endpoint_field, api_path_field, port_field, tenant_field]
-    notes: >
-      In the original this was five independent flows with no combined view, so SUBMIT had no way
-      to ask "is anything invalid?" and wrote whatever was in the fields. The port derives both the
-      per-field attribution and the combined answer from one computation.
+  - id: content
+    kind: content
+    description: "the server in use, Demo instances with their roles, and the officer's saved servers"
+    components: [top_app_bar, in_use_card, own_section_header, own_server_row, own_server_menu, add_server_button, demo_section_header, demo_last_updated, demo_instance_row, try_as_role_chip, use_server_button]
+    note: "operator 2026-12-08: the officer's own servers lead; demo instances are secondary — below them, quieter, and collapsed to one row while the officer has servers of their own"
+    demo_data:
+      in_use: { name: "Mifos field officer gateway", host: "apis.mifos.community", tenant: "mifos-bank-1", signed_in_as: "Irving Zepeda" }
+      demo_instances:
+        - { name: "Mifos field officer gateway", host: "apis.mifos.community", tenant: "mifos-bank-1", roles: ["Field officer", "Supervisor"], in_use: true }
+        - { name: "Mifos demo bank 2", host: "apis.mifos.community", tenant: "mifos-bank-2", roles: ["Field officer", "Supervisor", "Cashier"] }
+      last_updated: "Updated 2 h ago"
+      own_servers:
+        - { name: "Banco Arin (staging)", host: "fineract.bancoarin.mx", tenant: "arin" }
 
-  - id: saved
-    description: "config persisted; confirmation shown, then back"
-    components: [snackbar]
-    notes: "NOT IN ORIGINAL — it popped back silently, so a save and a dismiss looked identical"
+  - id: empty_own
+    kind: empty
+    description: "Demo instances shown; the officer has not added a server of their own yet"
+    components: [top_app_bar, in_use_card, own_section_header, own_empty_illustration, own_empty_text, add_server_button, demo_section_header, demo_instance_row, try_as_role_chip, use_server_button]
+    note: "no own servers yet → the demo section stays expanded below (the only way to try the app), still after Your servers"
+
+  - id: offline
+    kind: offline
+    description: "no network — the saved demo list with its last-updated time and the saved servers; testing and switching are disabled with the reason"
+    components: [top_app_bar, offline_banner, in_use_card, own_section_header, own_server_row, demo_section_header, demo_last_updated, demo_instance_row]
+    disabled: [use_server_button, try_as_role_chip, test_connection_button]
+
+  - id: add_form
+    kind: form
+    description: "Add server (or Edit) — name, server address, tenant ID, Advanced port and API path; Save disabled until a test passes"
+    components: [form_sheet, name_field, address_field, tenant_field, advanced_toggle, port_field, api_path_field, http_warning, test_connection_button, save_server_button, cancel_button]
+    demo_data: { name: "Banco Arin (staging)", address: "https://fineract.bancoarin.mx", tenant: "arin", port: "443", api_path: "/fineract-provider/api/v1/" }
+
+  - id: test_passed
+    kind: content
+    description: "the connection test reached a Mifos X server and found the tenant — Save enabled"
+    components: [form_sheet, name_field, address_field, tenant_field, test_result_ok, save_server_button, cancel_button]
+    demo_data: { result: "Mifos X found · tenant arin found" }
+
+  - id: test_failed
+    kind: error
+    description: "the connection test failed with a named reason — Save stays disabled; fields keep their values"
+    components: [form_sheet, name_field, address_field, tenant_field, test_result_error, test_connection_button, save_server_button, cancel_button]
+    reasons: [unreachable, certificate, not_mifos, tenant_not_found, duplicate]
+    demo_data: { reason: tenant_not_found, message: "Mifos X found, but the tenant \"arin\" doesn't exist on this server." }
+
+  - id: switch_confirm
+    kind: dialog
+    description: "signed in and choosing another server — confirm signing out"
+    components: [switch_dialog, confirm_switch_button, cancel_button]
+    demo_data: { target: "Mifos demo bank 2", signed_in_as: "Irving Zepeda" }
+
+  - id: switch_blocked
+    kind: dialog
+    description: "signed in with changes waiting to sync — the switch is refused until they sync or are discarded on purpose"
+    components: [switch_blocked_dialog, open_sync_drafts_button, cancel_button]
+    demo_data: { waiting: 3 }
+
+  - id: error
+    kind: error
+    description: "the demo list could not be fetched and no saved copy exists — own servers still listed; Retry"
+    components: [top_app_bar, in_use_card, own_section_header, own_server_row, add_server_button, demo_section_header, error_card, retry_button]
+
+state_compositions:
+  content:
+    in_use_row: { mark: "the row of the server in use shows an 'In use' chip and no Use button" }
+    signed_out: { in_use_card: "shows the server that sign-in will use; no 'Signed in as' line" }
+  add_form:
+    http_entered: { show: http_warning, note: "plain http allowed only after the warning is acknowledged (FR-SRV-06)" }
+    editing_existing: { title: "Edit server", prefill: true, note: "any change disables Save until a new test passes" }
+    testing: { disable: [test_connection_button, save_server_button], show: "the Mifos progress overlay (AppProgressIndicatorOverlay) over the sheet until the probe returns", note: "NFR-PROG-01 — one progress indicator app-wide; no spinner inside the button" }
+  own_server_row:
+    delete_confirm: { dialog: "Delete \"{name}\"? It is removed from this device only.", destructive: true }
+
+# ──────────────── VISUAL ASSETS (RULE-SCREEN-VISUAL-ASSETS-001) ────────────────
+# settings archetype declares none; the empty Your-servers state is an empty_state shape and carries one illustration
+# in the D1 character set.
+visual_assets:
+  - { id: server_config_empty_illustration, kind: illustration, role: illustration, produced_by: /idea-feature-stitch-art, intent: "The D1 field officer (indigo saree) at a desk beside a small friendly server box with a plug and a green check; flat editorial art on a soft tonal background; no logos, no text.", states: [empty_own], consistency: onboarding-character }
 
 # ──────────────── COMPONENTS ────────────────
-# Five fields, measured from the original's event vocabulary (UpdateServerConfigEvent) — one event
-# per field, which is where this list comes from rather than from the Composable tree alone.
+# Every visible label references {strings.screens.serverConfig.<key>} (_strings/strings.yaml) → feature_settings_server_<key>.
 components:
-  - id: protocol_field
+  - id: top_app_bar
+    type: top_app_bar
+    testTag: server_config_top_bar
+    title: "{strings.screens.serverConfig.title}"
+    navigation_icon: back
+    a11y: { contentDescription: "Back", role: button }
+    on_back:
+      action: navigate_back
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Leaves server configuration and returns to where it was opened (sign-in, onboarding privacy page or Settings) without changing the server in use."
+        action_contract_hash: "78c5c747f511351ced47264d19cdbcefab67d4ad065b405ce53dbb4bdb82ed31"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: offline_banner
+    type: banner
+    testTag: server_config_offline
+    states: [offline]
+    text: "{strings.screens.serverConfig.offline}"
+    style: { background: surfaceContainerHigh, icon: cloud_off }
+    a11y: { role: status, liveRegion: polite }
+
+  - id: in_use_card
+    type: card
+    testTag: server_config_in_use
+    states: [content, empty_own, offline, error]
+    content: "server name, host · tenant, an 'In use' chip; when signed in, 'Signed in as {name}'"
+    style: { background: primaryContainer, cornerRadius: 24dp }
+    a11y: { role: text, contentDescription: "Server in use: {name}, {host}, tenant {tenant}" }
+
+  - id: loading_skeleton
+    type: shimmer
+    testTag: server_config_loading
+    source: "core/designsystem RowLoadingShimmer + core-base/designsystem KptShimmerLoadingBox (the existing shimmer components)"
+    states: [loading]
+    layout: "the 'In use' card as one rounded shimmer block (icon circle + two text bars), a section-label bar, then 3 list rows each = 40dp circle + a title bar (~60%) + a supporting bar (~40%); 16dp margins, same spacing as the content state so nothing jumps when data arrives"
+    note: "NFR-PROG-02 — loading data is a screen-shaped shimmer, never a spinner and never the Mifos Lottie (that is only the submit overlay, NFR-PROG-01). Stitch frame 'Server — Phone · Loading'"
+    a11y: { role: progressbar, contentDescription: "Loading servers" }
+
+  - id: demo_section_header
+    type: section_header
+    testTag: server_config_demo_header
+    text: "{strings.screens.serverConfig.demo_instances}"
+    supporting: "{strings.screens.serverConfig.demo_hint}"
+    priority: secondary            # operator 2026-12-08 — below Your servers, onSurfaceVariant title, no card emphasis
+    expandable: true
+    expanded_when: "the officer has no servers of their own"
+    collapsed_label: "{strings.screens.serverConfig.demo_collapsed}"   # "Try a demo · 2 instances"
+    on_click:
+      action: toggle_demo_section
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Expands or collapses the secondary demo-instances list; it starts collapsed while the officer has servers of their own."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: demo_last_updated
+    type: text
+    testTag: server_config_demo_updated
+    text: "{strings.screens.serverConfig.last_updated}"
+    style: { typography: bodySmall, titleColor: onSurfaceVariant }
+
+  - id: demo_instance_row
+    type: list_item
+    testTag: server_config_demo_row
+    repeats: demo_instances
+    content: "name, host · tenant, a 'Demo' badge, and the roles you can try as chips"
+    a11y: { role: text }
+
+  - id: demo_instance_details
+    type: clickable_text
+    testTag: server_config_demo_details
+    repeats: demo_instances
+    description: >-
+      The row's name + host · tenant (user, 2026-12-09). Opens the Add server form filled with the instance's details
+      and a note: "Details of the shared demo '{name}'. Change what you need and save it as your own server."
+      Saving adds an own server; the shared demo list is never edited and nothing is switched. Test connection
+      does not count the source demo as a duplicate (device-found 2026-12-09: it said "already saved"). Form title:
+      "Add server" for a new or demo-copied server, "Update server" when editing an own server.
+    on_click:
+      action: view_demo
+      params: { id: "demo_instance.id" }
+      navigates_to: server_form (add, prefilled, fromDemo)
+
+  - id: try_as_role_chip
+    type: assist_chip
+    testTag: server_config_try_as
+    repeats: "demo_instance.roles"
+    label: "{strings.screens.serverConfig.try_as}"
+    enabled_when: "online"
+    a11y: { contentDescription: "Try as {role} on {instance}", role: button }
+    on_click:
+      action: try_as_role
+      target: signin
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Selects this demo instance and returns to sign-in with that role's published demo username and password filled in; nothing is saved until the officer signs in."
+        action_contract_hash: "1bf1e997f3b1a9d60877910e4e5b6afce07977813d37da99d339db202c875fc1"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: use_server_button
+    type: text_button
+    testTag: server_config_use
+    label: "{strings.screens.serverConfig.use}"
+    visible_when: "row is not the server in use"
+    enabled_when: "online"
+    on_click:
+      action: use_server
+      target: switch_confirm       # schema: one string target; signed out applies at once (content + snackbar)
+      outcomes: { signed_out: content, signed_in: switch_confirm, waiting_changes: switch_blocked }
+      action_contract:
+        effect: persist_file
+        library_refs: []
+        external_library_refs: [multiplatform-settings]
+        writes_to: "ProjectPreferencesRepository.updateServerConfig(ServerConfig)"
+        description: "Makes this demo instance the server in use for the next sign-in; when signed in, opens the switch confirmation first instead."
+        action_contract_hash: "fff14682e0a004da6c83d8ba2e843479be290934cdc9abd21d4ed69f954cc0ca"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+    note: "same button on own_server_row (use_own) — writes the same preference; contract below"
+
+  - id: own_section_header
+    type: section_header
+    text: "{strings.screens.serverConfig.your_servers}"
+
+  - id: own_server_row
+    type: list_item
+    testTag: server_config_own_row
+    repeats: own_servers
+    content: "name, host · tenant; Use (when not in use) and an overflow menu"
+    trailing: [use_server_button, own_server_menu]
+    on_click:
+      action: use_own_server
+      target: switch_confirm       # schema: one string target; signed out applies at once (content + snackbar)
+      outcomes: { signed_out: content, signed_in: switch_confirm, waiting_changes: switch_blocked }
+      action_contract:
+        effect: persist_file
+        library_refs: []
+        external_library_refs: [multiplatform-settings]
+        writes_to: "ProjectPreferencesRepository.updateServerConfig(ServerConfig)"
+        description: "Makes this saved server the server in use for the next sign-in; when signed in, opens the switch confirmation first instead."
+        action_contract_hash: "35b0608457b4bd72a5975327d07b0c76c748de6fb665258478ef6c46398ca1d5"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: own_server_menu
+    type: overflow_menu
+    testTag: server_config_own_menu
+    items:
+      - id: edit_server
+        label: "{strings.screens.serverConfig.edit}"
+        on_click:
+          action: edit_server
+          target: add_form
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Opens the form filled with this saved server; any change disables Save again until a new connection test passes."
+            action_contract_hash: "b22d9fc2353798bce5516e15835b4c017ce3554d1c5df4c5ef31490ccd13a36f"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-12-08T00:00:00Z"
+      - id: delete_server
+        label: "{strings.screens.serverConfig.delete}"
+        destructive: true
+        enabled_when: "not the server in use while signed in"
+        on_click:
+          action: request_delete
+          target: content          # stays on content and opens the delete_confirm dialog (state_compositions.own_server_row)
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Asks for confirmation naming the server, then deletes it from this device; the server in use cannot be deleted while signed in to it."
+            action_contract_hash: "eb6b786b688efe1dcb57b84d1dfb3b2d40a9924752ff497a19432f1095d881a6"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-12-08T00:00:00Z"
+      - id: confirm_delete
+        label: "{strings.screens.serverConfig.delete_confirm}"
+        destructive: true
+        in: delete_confirm_dialog
+        on_click:
+          action: delete_server
+          target: content
+          action_contract:
+            effect: delete
+            library_refs: []
+            external_library_refs: [room]
+            writes_to: "ServerConfigRepository.deleteOwnServer(id)"
+            description: "Deletes the named server from the device's saved servers after the officer confirms; the list updates and nothing else changes."
+            action_contract_hash: "ba425024f115e00cdb2820d7d0786646e70865b1b24b4c895d09a829fc04d4a7"
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: own_empty_illustration
+    type: image
+    states: [empty_own]
+    asset: server_config_empty_illustration
+    decorative: true
+  - id: own_empty_text
+    type: text_block
+    testTag: server_config_own_empty
+    states: [empty_own]
+    title: "{strings.screens.serverConfig.own_empty}"
+    text: "{strings.screens.serverConfig.own_empty_body}"
+    note: "copy follows the approved Stitch frame 'Server — Phone · Empty' (2026-12-08)"
+
+  - id: add_server_button
+    type: outlined_button
+    testTag: server_config_add
+    label: "{strings.screens.serverConfig.add}"
+    icon: add
+    on_click:
+      action: open_add_form
+      target: add_form
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Opens the Add server form with https preselected, the default port and API path under Advanced, and Save disabled until a connection test passes."
+        action_contract_hash: "2ac9378cacdc5a476cebfd7f20e15a2ca38efc19a80f659b58ae1a465b7e3841"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: form_sheet
+    type: bottom_sheet
+    testTag: server_config_form
+    states: [add_form, test_passed, test_failed]
+    title_by_mode: { add: "{strings.screens.serverConfig.add_title}", edit: "{strings.screens.serverConfig.edit_title}" }
+    style: { compact: "full-screen sheet (like All actions) — header: close × at the start, the title, Save as a filled pill at the end; fields scroll below; no bottom action bar", medium: "M3 side sheet from the right, 360dp, square edge with an outline-variant border, over an on-surface/30 scrim — headline-sm title + close × at the end; Port and API path stacked; Cancel · Save pinned at the bottom under a hairline (Stitch 02 tablet)", expanded: "inline in the detail pane — Add: centred, max 480, headline-sm title, Cancel · Save at the end (Stitch 05/07 lg:); Edit: the selected server, left-aligned max 520, its name + 'host · tenant x · Tested …' + ⋮ (Delete), the result beside Test connection, Save alone after a hairline (Stitch 02 wide)" }
+    decision: "operator 2026-12-08 — the Add server sheet is full screen on phones, Save in the header"
+
+  - id: name_field
     type: outlined_text_field
-    label_ref: feature_settings_server_protocol
-    placeholder_ref: feature_settings_protocol_placeholder
+    testTag: server_config_name
+    label: "{strings.screens.serverConfig.name}"
+    validation: { rule: "non-empty, ≤40 characters", error_ref: feature_settings_server_error_name }
+  - id: address_field
+    type: outlined_text_field
+    testTag: server_config_address
+    label: "{strings.screens.serverConfig.address}"
+    placeholder: "https://fineract.example.org"
     keyboard_type: uri
-    event: UpdateProtocol
-    validation:
-      rule: "ServerConfigRules.protocol"
-      error_ref: feature_settings_server_error_protocol
-
-  - id: endpoint_field
-    type: outlined_text_field
-    label_ref: feature_settings_server_endpoint
-    placeholder_ref: feature_settings_hostname_placeholder
-    keyboard_type: uri
-    event: UpdateEndPoint
-    validation:
-      rule: "ServerConfigRules.endpoint"
-      error_ref: feature_settings_server_error_hostname
-
-  - id: api_path_field
-    type: outlined_text_field
-    label_ref: feature_settings_server_api_path
-    placeholder_ref: feature_settings_api_path_placeholder
-    keyboard_type: uri
-    event: UpdateApiPath
-    validation:
-      rule: "ServerConfigRules.apiPath"
-      requires_leading_slash: true
-      requires_trailing_slash: true
-      error_refs: [feature_settings_server_error_api_path_leading, feature_settings_server_error_api_path_trailing]
-
-  - id: port_field
-    type: outlined_text_field
-    label_ref: feature_settings_server_port
-    keyboard_type: number
-    event: UpdatePort
-    validation:
-      rule: "ServerConfigRules.port"
-      range: "1..65535"
-      error_ref: feature_settings_server_error_port_range
-
+    validation: { rule: "ServerConfigRules.endpoint on the parsed host; protocol from the address (https default)", error_ref: feature_settings_server_error_hostname }
   - id: tenant_field
     type: outlined_text_field
-    label_ref: feature_settings_server_tenant
-    event: UpdateTenant
-    validation:
-      rule: "ServerConfigRules.tenant"
-      pattern: "^[a-zA-Z0-9_-]+$"
-      error_ref: feature_settings_server_error_tenant
-    notes: >
-      Pattern WIDENED from the original's ^[a-zA-Z0-9]+$, which rejected the app's own shipped
-      default tenant `mifos-bank-1` — the app could not save the configuration it ships with.
-
-  - id: use_defaults
-    type: outlined_button
-    label_ref: feature_settings_server_use_defaults
+    testTag: server_config_tenant
+    label: "{strings.screens.serverConfig.tenant}"
+    validation: { rule: "ServerConfigRules.tenant", pattern: "^[a-zA-Z0-9_-]+$", error_ref: feature_settings_server_error_tenant }
+  - id: advanced_toggle
+    type: text_button
+    testTag: server_config_advanced
+    label: "{strings.screens.serverConfig.advanced}"
     on_click:
-      action: local_state
-      target: "ServerConfig.DEFAULT"
-    event: UseDefaultConfig
+      action: toggle_advanced
+      target: add_form
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Shows or hides the port and API path fields; their default values stay filled in either way."
+        action_contract_hash: "ed5b43eef23b230e40a42a2f0fb8cb3c407fe2e823b6bb6caad7382a8fd789b4"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+  - id: port_field
+    type: outlined_text_field
+    testTag: server_config_port
+    visible_when: advanced
+    label: "{strings.screens.serverConfig.port}"
+    keyboard_type: number
+    validation: { rule: "ServerConfigRules.port", range: "1..65535", error_ref: feature_settings_server_error_port_range }
+  - id: api_path_field
+    type: outlined_text_field
+    testTag: server_config_api_path
+    visible_when: advanced
+    label: "{strings.screens.serverConfig.api_path}"
+    validation: { rule: "ServerConfigRules.apiPath", requires_leading_slash: true, requires_trailing_slash: true }
 
-  - id: use_localhost
+  - id: http_warning
+    type: warning_card
+    testTag: server_config_http_warning
+    visible_when: "address starts with http://"
+    text: "{strings.screens.serverConfig.http_warning}"
+    action:
+      id: http_continue
+      label: "{strings.screens.serverConfig.http_continue}"
+      on_click:
+        action: acknowledge_http
+        target: add_form
+        action_contract:
+          effect: transform_state
+          library_refs: []
+          description: "Accepts the plain-http warning for this server, so the officer can save it knowing the connection is not encrypted."
+          action_contract_hash: "ecd588c510265e15829f6656d733560567cff697f571b49dbedc8ac5a470b5b7"
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: test_connection_button
     type: outlined_button
-    label_ref: feature_settings_server_use_localhost
+    testTag: server_config_test
+    label: "{strings.screens.serverConfig.test}"
+    enabled_when: "online and every field valid"
     on_click:
-      action: local_state
-      target: "ServerConfig.LOCALHOST"
-    status: added_in_port
-    notes: "the substrate already modelled LOCALHOST; no screen exposed it"
+      action: test_connection
+      target: test_passed          # schema: one string target; the failure outcome is test_failed (flow.yaml)
+      outcomes: { pass: test_passed, fail: test_failed }
+      action_contract:
+        effect: call_api
+        library_refs: []
+        external_library_refs: [ktor-client]
+        calls: "api.yaml#endpoints.testConnection"
+        description: "Calls the server's public health and tenant endpoints with the entered address and tenant, and reports Mifos X found and tenant found, or the exact failure: unreachable, certificate problem, not a Mifos X server, tenant not found."
+        action_contract_hash: "221d2cbc6694ea4e10123473b770514c726ee02a76654eb8f7d9e6fb7330e99d"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
 
-  - id: save
+  - id: test_result_ok
+    type: status_row
+    testTag: server_config_test_ok
+    states: [test_passed]
+    style: { icon: check_circle, color: tertiary }
+    a11y: { role: status, liveRegion: polite }
+  - id: test_result_error
+    type: status_row
+    testTag: server_config_test_error
+    states: [test_failed]
+    text_by_reason:
+      unreachable: "{strings.screens.serverConfig.err_unreachable}"
+      certificate: "{strings.screens.serverConfig.err_certificate}"
+      not_mifos: "{strings.screens.serverConfig.err_not_mifos}"
+      tenant_not_found: "{strings.screens.serverConfig.err_tenant}"
+      duplicate: "{strings.screens.serverConfig.err_duplicate}"
+    style: { icon: error, color: error }
+    a11y: { role: status, liveRegion: assertive }
+
+  - id: save_server_button
     type: button
-    label_ref: feature_settings_server_save
+    testTag: server_config_save
+    label: "{strings.screens.serverConfig.save}"
+    enabled_when: "the last connection test for exactly these values passed"
+    style: { compact: "filled pill at the end of the sheet header; grey while disabled", medium: "filled pill beside Cancel at the bottom of the side sheet", expanded: "filled pill at the end of the inline form (alone after a hairline when editing)" }
     on_click:
-      action: submit
-      target: updateServerConfig
-    event: UpdateServerConfig
-    notes: >
-      Refuses while any field is invalid and re-publishes the failures, so a user who never touched
-      a field still sees why. The original dispatched regardless.
+      action: save_server
+      target: content
+      action_contract:
+        effect: persist_db
+        library_refs: []
+        external_library_refs: [room]
+        writes_to: "ServerConfigRepository.saveOwnServer(OwnServer) — no password column"
+        description: "Saves the tested server to this device without any password, closes the form and shows it under Your servers."
+        action_contract_hash: "7fc5b10d0e798a213c3145882738b73691d98347ad2facf7f3b22fdf11babfe5"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
 
-  - id: snackbar
-    type: snackbar_host
-    renders_states: [saved, field_invalid]
+  - id: cancel_button
+    type: text_button
+    testTag: server_config_cancel
+    label: "{strings.screens.serverConfig.cancel}"
+    on_click:
+      action: dismiss
+      target: content
+      action_contract:
+        effect: transform_state
+        library_refs: []
+        description: "Closes the form, sheet or dialog without saving anything and returns to the server list."
+        action_contract_hash: "0e3f9a9ab72e683875f9d07e939dd47c1ac54317ccb97dd3f07f777474e94a4d"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+    note: "in the form, dialogs and sheets Cancel only closes the surface; nothing is saved"
+    style: { form_compact: "the close × icon button at the start of the full-screen sheet header (a11y label: Close)", form_medium: "close × at the end of the side-sheet header, plus a Cancel text button beside Save", form_expanded: "Cancel text button beside Save (Add); editing closes by system back or by selecting another row", dialogs: "text button" }
 
-# ──────────────── KNOWN GAP ────────────────
-# Recorded on the screen itself because it makes the screen's visible promise untrue.
+  - id: switch_dialog
+    type: alert_dialog
+    testTag: server_config_switch_dialog
+    states: [switch_confirm]
+    title: "{strings.screens.serverConfig.switch_title}"
+    text: "{strings.screens.serverConfig.switch_body}"
+  - id: confirm_switch_button
+    type: button
+    testTag: server_config_switch_confirm
+    label: "{strings.screens.serverConfig.switch_confirm}"
+    on_click:
+      action: confirm_switch
+      target: signin
+      action_contract:
+        effect: persist_file
+        library_refs: []
+        external_library_refs: [multiplatform-settings]
+        writes_to: "UserDataRepository.logOut() + ProjectPreferencesRepository.updateServerConfig(ServerConfig)"
+        description: "Signs the officer out, makes the chosen server the server in use and opens sign-in for it; blocked while changes are waiting to sync."
+        action_contract_hash: "6c7ac8fdfeb82f9770698412486c88528c04bc6c9c14606631b934e54648bf79"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: switch_blocked_dialog
+    type: alert_dialog
+    testTag: server_config_switch_blocked
+    states: [switch_blocked]
+    title: "{strings.screens.serverConfig.blocked_title}"
+    text: "{strings.screens.serverConfig.blocked_body}"
+  - id: open_sync_drafts_button
+    type: button
+    testTag: server_config_open_sync
+    label: "{strings.screens.serverConfig.open_sync}"
+    on_click:
+      action: open_sync_drafts
+      target: syncAndDrafts
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "Opens Sync and Drafts so the officer can sync or deliberately discard the waiting changes that block the switch."
+        action_contract_hash: "b202c8214cd9c474ad1c11985012b909ac62731a8107194ffc35ba9c8d145f0f"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: error_card
+    type: error_card
+    states: [error]
+    text: "{strings.screens.serverConfig.list_error}"
+  - id: retry_button
+    type: text_button
+    testTag: server_config_retry
+    label: "{strings.screens.serverConfig.retry}"
+    on_click:
+      action: retry_list
+      target: loading              # schema: one string target; loading resolves to content (flow.yaml)
+      outcomes: { during: loading, done: content }
+      action_contract:
+        effect: call_api
+        library_refs: []
+        external_library_refs: [ktor-client]
+        calls: "api.yaml#endpoints.listDemoInstances"
+        description: "Fetches the published demo instance list again and replaces the saved copy when it arrives."
+        action_contract_hash: "bf405d3a3f186a5c6e99994e0f5dff75d28b9995d2d5ea3299781bba0ae8dd7a"
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+# ──────────────── LAYOUT (RULE-MOCKUP-RESPONSIVE-001) ────────────────
+layout:
+  container: scaffold_with_top_bar
+  compact:                         # < 600dp
+    order: "in_use_card · Your servers (rows or the empty illustration) · Add server (tonal, prominent) · Try a demo (secondary: collapsed to one row while own servers exist; expanded rows with role chips otherwise)"
+    priority_decision: "operator 2026-12-08 — own servers are primary; demo instances are low-priority secondary in UI and UX"
+    form: "full-screen sheet — close × · title · Save pill in the header; no bottom actions"
+  medium: "600–839dp — the compact column centred at 600dp max width, px-6 py-8; the form is the 360dp side sheet"
+  expanded:                        # ≥ 840dp — tablets, desktop, web (Stitch 02 wide)
+    regions:
+      list: { width: "400dp, p-6 gap-6, outline-variant border at its end", content: "in_use_card · Your servers (rows select their server into the detail pane — secondary-container/70 highlight, tile on primary-container, no ⋮) · Add server · Try a demo" }
+      detail: { content: "p-8: nothing selected → the server in use (48dp tile, headline-sm name, In use chip, a surface-container-low card of Server address · Tenant ID · Session, max 560); a row selected or Add server → the form inline (layout.form)" }
+    form: "inline in the detail pane (see save_server_button / server_form style)"
+  offline: "the list gaps tighten to gap-6 under the offline banner (Stitch 04)"
+  note: "every state renders at all three widths; never a phone column inside a wide canvas. M3 counts 840dp as expanded, so the 840dp Stitch tablet frame's md: layout is what renders at 600–839dp."
+
+# ──────────────── MOTION ────────────────
+motion:
+  form_open: "full-screen sheet slides up 300ms (compact); side sheet slides in from the end (medium); inline swap (wide)"
+  test_result: "result row fades in 150ms; the Save button's enabled change crossfades"
+  reduce_motion: "fades only"
+
+# ──────────────── KNOWN GAP (carried; D2a depends on it) ────────────────
 known_gaps:
   - id: config-does-not-reach-the-client
     severity: high
+    status: closed
+    closed_by: "core-base NetworkConfigRepository — the base URL and tenant header are resolved per request from the saved config; ServerConfigRepository.updateServerConfig writes it"
+    closed_evidence: "2026-12-09 device (Q4CIZHA6Y5GMJV89, md5-matched APK): Use → Branch test switched the in-use server; Try as Field officer switched back and the sign-in + Home that followed ran against the gateway"
     description: >
-      Editing these fields does NOT change where the app actually talks. The HTTP access point is a
-      BUILD-TIME constant (app-profile → AppAccessPoints), so protocol/host/port/path/tenant are
-      read from the generated declaration, not from what is saved here. core-base/network has the
-      mechanism for both halves (RuntimeHeaderStore for the tenant header, DynamicBaseUrlPlugin for
-      the URL) but `ktorfitFor` does not thread a provider through.
-    consequence: "a user can 'successfully' save a server this app will never contact"
+      The HTTP access point is still a BUILD-TIME constant (app-profile → AppAccessPoints). D2a's promise — the chosen
+      server is the one the app talks to — needs the runtime provider: a DynamicUrlConfigProvider backed by the saved
+      ServerConfig, the tenant declared runtime in app-profile, and ktorfitFor threading the provider through
+      (core-base/network, template-derived → upstream per RULE-TEMPLATE-MODULE-FIX-UPSTREAM-001).
+    blocks: "MIFOSAC-831 build of D2a — design can proceed; the build must land the runtime provider first"
     tracked_in: feature/settings/MIGRATION.md

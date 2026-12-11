@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 8fe572b87eadcf3bcde31eeef3ff1972bbe4eb1ac391c4523af799fec5e96d1c
+ui_yaml_sha: bd1cb67b9c9fc6e7dea0995692a1b48842620049a806bc5b7d6391eb424638f4
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
-app_shell_hash: 89077f8f960080911cf9c2b934ba619c11591fcb24da55987a5a1bb79f349739
+app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: ef92e9dcf6f2a146696791f909d6942b0e34af2899ba59afbbd677d430722a84
+content_hash: 104daa17b5b50686c830e585e9ff906b05a332cb70e7fcbd7770dc33a8836d1e
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,36 +24,80 @@ craft_rules_version: v1.5.0
 
 # onboarding — intro_offline state
 
-> Auto-generated from screens/onboarding/ui.yaml @ SHA d0af7cd85677abf6
+> Auto-generated from screens/onboarding/ui.yaml @ SHA bc044862aef8eb6c
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 
 ↓↓↓ MOCKUP PROMPT
 
-Design the intro_offline state of the onboarding screen for **Mifos X Field Officer**, a field app for microfinance loan officers.
+> This app has NO navigation chrome: no bottom navigation bar, no top app bar, no tabs, no drawer, no FAB. DO NOT invent any. Render ONLY the composition below on a single full-bleed surface.
+> Only elements that navigate or perform an action may look tappable (cursor, ripple, pressed state). DO NOT add tap affordances to decorative content — page titles, section headings, avatars, standalone icons, badges, and static labels are NOT interactive.
+> The concrete figures below are REALISTIC SAMPLE (demo) data, not fixed values — render believable content of the same KIND and MAGNITUDE (currency amounts, counts, percentages, names, timestamps). Exact reproduction is NOT required; realism and consistency ARE. Never use lorem, generic numbered placeholders, or empty content.
+> **EXCEPTION — RENDER VERBATIM, NEVER SUBSTITUTE.** The licence above does NOT apply to any of the following, which must appear EXACTLY as declared, character for character, or be omitted entirely: emergency / crisis / helpline numbers and shortcodes (e.g. 988, 741741) and the ORGANISATION NAMES attached to them · legal, consent, privacy and medical-disclaimer text · medication names and dosages · security codes, auth codes and account identifiers. For these, a plausible substitute is a FABRICATION, not realism: inventing or renaming a crisis line sends a person in danger to something that does not answer. If such a value is absent from the declared data, render the element EMPTY and leave it visibly unresolved — never fill the gap with an invented one.
+> **NO INVENTED CLAIMS OR CONTENT.** Render only what the Composition, Layout, Shell and demo data below declare. Do NOT add: rankings or superlatives ("#1", "best", "most trusted"), guarantees or percentages ("100% fit", "zero fee", "on-time guarantee"), certifications, approvals or permits, awards, testimonials or ratings, copyright lines, years or legal entity names, navigation items, footer links, sections, badges or features not listed, and product, vehicle or brand model names not given. If space remains, leave it as calm whitespace; never fill it with invented copy.
 
-Palette: background #FAFAFB, onSurface #0F172A, primary #4338CA, onPrimary #FFFFFF, primaryContainer #E0E7FF, onPrimaryContainer #1F1D75, secondary #059669, secondaryContainer #D1FAE5, tertiary #D97706, onSurfaceVariant #475569, outline #94A3B8, outlineVariant #CBD5E1, inverseSurface #1E293B.
+## Archetype: onboarding_step
 
-Shell: no top bar, no bottom nav, no tabs, no drawer, no FAB. The onboarding pager is a full-bleed pre-authentication surface; all chrome is suppressed on every onboarding page.
+## Layout
+- type: scrollable_column
+- padding: default
+- alignment: start
+- responsive: any multi-column region MUST be mobile-first and collapse to a single column at narrow/phone widths — never a fixed multi-column grid with no single-column fallback.
 
-The page has THREE regions stacked in a full-height column: a fixed top row, a scrolling content area that takes all remaining height, and a FIXED bottom action bar pinned to the bottom edge of the viewport (sticky footer, never scrolls, always fully visible). The bottom action bar is NOT part of the copy: it sits at the very bottom of the screen (sticky bottom-0, margin-top auto), all free whitespace goes ABOVE it, and Next is never placed directly under the body text. The page dots are CENTRED in the bar, not left-aligned.
+## Composition (top → bottom)
+1. **pager** (#pager)
+2. **lottie_hero** (#hero)
+3. **text_button** (#skip) — label: "Skip", on_click: { action: skip_to_privacy }
+4. **text** (#intro_title)
+5. **text** (#intro_body)
+6. **page_indicator** (#page_indicator) — visible_at: ["compact", "medium"] (render EXACTLY these 2, in this order — do not rename, reword, add or drop any)
+7. **button** (#next) — on_click: { action: next_page }
+8. **text** (#powered_by) — text: "Powered by Mifos Initiative", visible_at: ["compact", "medium", "expanded"] (render EXACTLY these 3, in this order — do not rename, reword, add or drop any)
 
-**Component 1 - Row** (top region, full width inside 24dp side insets, min-height 48dp, top safe-area respected, fixed, does not scroll): Left side: the Mifos X brand mark, exactly 32dp square, drawn straight on the page background with NO tile or rounded container behind it: a square split by two white diagonal strokes into four triangles, top triangle lime green, bottom triangle green, left triangle blue, right triangle sky blue. It is the only logo on the page; never a letter, diamond, plus sign, shield or other glyph, never larger than 32dp. Right side: Text Button "Skip" Outfit Medium 15sp #4338CA, transparent background, pill touch target 48dp tall minimum 48dp wide, on_click action skip_to_privacy. onboarding_step archetype: this top row sits in the same place on every onboarding page.
+## Visual assets (draw each in its place — RULE-SCREEN-VISUAL-ASSETS-001)
+- **animation** (#onboarding_offline_hero, hero) — The officer in a village lane with her phone; the cloud bobs, the sync arrows turn once, a small saved tick pops on the phone.
 
-**Component 2 - Hero** (scrolling content, full width inside 24dp insets, top margin 16dp, 24dp corner radius, background #D1FAE5, 4:3 aspect ratio): Flat illustration: a quiet rural road with fields on both sides; in the foreground a phone shows empty signal bars yet a list of records still open on its screen, and a small cloud with a circular sync arrow floats above, waiting for the connection to return. Emerald #059669 and indigo #4338CA accents. No readable names or numbers, no text overlaid.
+## State-specific behavior
+- Custom state "Intro Offline" — render per the composition below. This is the screen's initial state.
 
-**Component 3 - Text** (scrolling content, full width inside 24dp insets, top margin 24dp): Headline "No signal? Keep working" Outfit SemiBold 28sp line-height 36dp #0F172A, left-aligned, max 3 lines. At lg: font-size 32sp line-height 40dp.
+## Content source manifest
+- (no demo collections bound for this state)
 
-**Component 4 - Text** (scrolling content, full width inside 24dp insets, top margin 12dp): Body "Records you keep on the device open offline. What you capture is saved and syncs when you're back online." Outfit Regular 16sp line-height 24dp #475569, left-aligned. At lg: font-size 18sp line-height 28dp.
+## Components (vocabulary used in this prompt)
+- button
+- lottie_hero
+- page_indicator
+- pager
+- text
+- text_button
 
-**Component 5 - Page Indicator** (bottom action bar, first row, CENTRED horizontally, padding-top 16dp): Four dots in a horizontal row, 8dp gap. Dot 3 (active, this page): pill shape 24dp wide 8dp tall, background #4338CA. Dots 1, 2, 4: each 8dp wide 8dp tall circular, fill #CBD5E1. The row is centred in the bar at every width.
+## Shell (app-shell resolved for this state)
+- This app declares NO bottom navigation, NO top app bar, NO tabs and NO drawer.
+- The screen is a single full-bleed surface. Render NO app chrome whatsoever.
 
-**Component 6 - Button** (bottom action bar, second row, FULL WIDTH of the bar inside 24dp insets at every width, top margin 16dp, bottom 16dp plus safe-area inset, 48dp tall, 999dp corner radius pill): Filled button "Next" Outfit SemiBold 16sp #FFFFFF, background #4338CA, label centred. Pinned to the bottom of the screen together with Component 5; it never moves when the content above scrolls. on_click action next_page.
+## Tokens (design-tokens roles consumed)
+- Colors: primary / secondary / surface / on-surface / on-surface-variant / error (M3 standard roles).
+- Typography: body-large / title-large (M3 standard roles).
+- Spacing: gap.sm / gap.md / gap.lg.
+- ALL token references are by name from the uploaded design system — no hex literals, no inline size values.
 
-Responsive layout: phone-first single column at compact width, Hero above the headline and body in the scrolling area, the bottom action bar full content width. At md: (medium) the whole column is centred with a comfortable max content width, the Hero grows, the bottom bar stays full width of that column. At lg: (expanded) the content width is capped wider and the scrolling area becomes a two-column row: Hero on the start half, headline and body on the end half, vertically centred; the bottom action bar (centred dots + full-width Next) sits ONLY under the end (text) column, the space under the Hero stays empty. No fixed-width root element, no max-width cap at phone width.
+## Self-Validation Checklist (MANDATORY)
 
-DO NOT use em-dash anywhere in text. DO NOT make any headline >3 lines or any subtitle >25 words. DO NOT break the page theme between sections. DO NOT place light text on light buttons or dark text on dark buttons.
+Before returning the rendered mockup, verify ALL of these are true. If any fails, FIX the output and re-render.
 
-The indigo #4338CA on the active page dot and the pinned Next button keeps the screen steady and trustworthy, and the soft emerald #D1FAE5 illustration panel makes working without signal feel calm and reassuring rather than risky.
+- [ ] **Per-state shape:** the render shows ONLY this state ("intro_offline"). Do not blend multiple states into one mockup.
+- [ ] **Realistic content:** every text label and data point is realistic, believable, and consistent with the ILLUSTRATIVE sample content above (this project's own domain). Figures may differ from the samples as long as they are realistic and of the same kind/magnitude — verbatim reproduction is NOT required. NO lorem, NO generic numbered placeholders, NO empty strings.
+- [ ] **Token fidelity:** colors come from the uploaded design system (primary/secondary/surface/etc.) by name; spacing comes from declared scale tokens. No invented hex codes, no invented size literals.
+- [ ] **Component vocabulary:** every component in the render maps to a named design-system component (Card, FAB, BottomBar, etc.) — no invented or off-system components.
+- [ ] **Archetype honored:** the layout follows the "onboarding_step" archetype skeleton — composition order top → bottom matches the Composition section.
+- [ ] **App-shell parity:** if a bottom nav, top app bar, or FAB appears in the render, it matches the resolved shell from the app-shell config. Shell elements are either present-and-consistent OR absent — never partial.
+- [ ] **Every affordance leads somewhere:** each button, link, tab and card that LOOKS interactive resolves to a real destination — a route in this project or a section on this page. Nothing is decorative-but-clickable, and nothing points at a page that does not exist.
+- [ ] **No em-dashes:** copy you write contains NO em-dash character. Use a colon, a comma, or a full stop instead — including inside <title>, headings, and any separator between a page name and the brand name. Copy quoted in this prompt is reproduced VERBATIM, punctuation included; never reword declared text to satisfy this check.
+- [ ] **One shape system:** corner radii come from at most THREE distinct values across the whole render. Do not mix many radii.
+- [ ] **Responsive, phone-first (RULE-MOCKUP-RESPONSIVE-001):** design the compact phone layout first, then widen it — Tailwind md: (medium) turns it into two columns or list-detail as the screen spec's tablet layout describes, lg: (expanded) caps content width and adds columns. No fixed-width root and no phone-width max-w cap; a single stacked column at every width is a fail.
+
+If any of these fail and the fix isn't clear → halt rendering and surface "Self-validation failed at: {checkpoint}."
+
+Return ONLY when all 10 checkpoints pass.
 
 ↑↑↑ MOCKUP PROMPT

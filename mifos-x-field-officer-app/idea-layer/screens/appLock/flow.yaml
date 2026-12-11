@@ -1,0 +1,75 @@
+# appLock — flow contract. AUTHORED via /idea-evolve → /idea-plan-add add-feature appLock 2026-12-08 (D3, MIFOSAC-859).
+# ENRICHED via /idea-feature-enrich appLock 2026-12-08 — change-passcode sub-flow + security back/cancel transitions.
+schema_version: "4.0"
+feature: appLock
+
+entry_points:
+  - type: push_replace
+    from: offlineSync
+    when: "first_run → Continue or Later (no passcode stored yet)"
+    route: LockScreenRoute(mode = setup)
+    description: "First run sequence: onboarding → sign-in → Get ready for offline → set passcode → (biometric offer) → Home"
+  - type: root_state
+    from: rootNav
+    when: "RootNavState.UserLocked — cold start, background > 5 s, idle past the auto-lock timer"
+    route: LockScreenRoute(mode = unlock)
+    description: "Shown above everything; the screen the officer left resumes after unlock"
+  - type: push
+    from: settings
+    when: "Settings › Security"
+    route: LockScreenRoute(mode = security)
+
+navigates_to: [home, signin, settings]
+
+# Mirrors for the audit's inbound/outbound symmetry check.
+inbound_routes:
+  - { from: offlineSync, when: "first_run Continue / Later / job finished" }
+  - { from: rootNav, when: "RootNavState.UserLocked" }
+  - { from: settings, when: "Settings › Security" }
+outbound_routes:
+  - { to: home, when: "setup finished" }
+  - { to: signin, when: "Not {name}? · Forgot passcode? · 5th wrong passcode" }
+  - { to: settings, when: "Security back" }
+
+flow_logic:
+  - { trigger: "setup: passcode confirmed, no biometric enrolled", to: home, type: replace_root }
+  - { trigger: "setup: Turn on (biometric check passed) / Not now", to: home, type: replace_root }
+  - { trigger: "unlock: biometric Success or correct passcode", to: "previous screen", type: pop, note: "SecureAuthManager.onAuthSuccess → counter reset; SessionManager.startSession" }
+  - { trigger: "unlock: 5th wrong passcode (FailureAction.LOCKED_OUT)", to: signin, type: replace_root, note: "signing_out overlay → session cleared, counter reset, pending changes kept; signin shows screens.appLock.signed_out_attempts" }
+  - { trigger: "Forgot passcode? / Not {name}? Sign in with another account", to: signin, type: replace_root, note: "same sign-out path; a new passcode is set after the next first sign-in" }
+  - { trigger: "security: back", to: settings, type: pop }
+
+transitions:
+  # setup
+  - { id: s_digit, from: set_passcode, trigger: "4th digit", to: confirm_passcode }
+  - { id: s_confirm_ok, from: confirm_passcode, trigger: "4th digit matches", to: biometric_offer, condition: "BiometricAuthenticator.isAvailable()", side_effects: ["store passcode hash (MIFOSAC-718)", "isPasscodeEnabled = true"] }
+  - { id: s_confirm_ok_nobio, from: confirm_passcode, trigger: "4th digit matches", to: home, condition: "no biometric available", side_effects: ["store passcode hash", "isPasscodeEnabled = true"] }
+  - { id: s_mismatch, from: confirm_passcode, trigger: "4th digit differs", to: confirm_mismatch }
+  - { id: s_retry, from: confirm_mismatch, trigger: "first digit", to: set_passcode, note: "starts over from the first entry" }
+  - { id: s_bio_on, from: biometric_offer, trigger: "Turn on → BiometricResult.Success", to: home, side_effects: ["biometric unlock = on"] }
+  - { id: s_bio_cancel, from: biometric_offer, trigger: "Turn on → Cancelled | Failure", to: biometric_offer, note: "stays on the offer; nothing saved" }
+  - { id: s_bio_skip, from: biometric_offer, trigger: "Not now", to: home }
+  # unlock
+  - { id: u_bio_ok, from: locked, trigger: "unlock_button → Success", to: "previous screen" }
+  - { id: u_bio_cancel, from: locked, trigger: "unlock_button → Cancelled | Unavailable", to: locked, note: "not a failed attempt (FR-LOCK-07)" }
+  - { id: u_bio_fail, from: locked, trigger: "unlock_button → Failure", to: passcode_entry, side_effects: ["SecureAuthManager.onAuthFailure()"] }
+  - { id: u_use_passcode, from: locked, trigger: "Use passcode instead", to: passcode_entry }
+  - { id: u_no_bio, from: locked, trigger: "biometric off or unavailable (on enter)", to: passcode_entry }
+  - { id: u_bio_changed, from: locked, trigger: "enrolled biometrics changed since last unlock (on enter)", to: biometric_changed }
+  - { id: u_pass_ok, from: [passcode_entry, passcode_wrong, biometric_changed], trigger: "correct 4th digit", to: "previous screen", note: "from biometric_changed: biometric is re-offered on the next unlock" }
+  - { id: u_pass_wrong, from: [passcode_entry, passcode_wrong, biometric_changed], trigger: "wrong 4th digit, attempts < 5", to: passcode_wrong, side_effects: ["SecureAuthManager.onAuthFailure() → ATTEMPT_RECORDED"] }
+  - { id: u_lockout, from: [passcode_entry, passcode_wrong, biometric_changed], trigger: "wrong 4th digit, 5th attempt", to: signing_out, side_effects: ["onAuthFailure() → LOCKED_OUT", "endSession", "reset counter"] }
+  - { id: u_forgot, from: [passcode_entry, passcode_wrong, biometric_changed], trigger: "Forgot passcode?", to: signing_out }
+  - { id: u_switch, from: [locked, passcode_entry, passcode_wrong, biometric_changed], trigger: "Not {name}? Sign in with another account", to: signing_out }
+  - { id: u_signed_out, from: signing_out, trigger: "session cleared", to: signin }
+  # security
+  - { id: sec_timer, from: security_settings, trigger: "select timer", to: security_settings, side_effects: ["save auto-lock timer"] }
+  - { id: sec_bio, from: security_settings, trigger: "toggle biometric", to: security_settings, side_effects: ["on: one biometric check first"] }
+  - { id: sec_change, from: security_settings, trigger: "Change passcode", to: passcode_entry, note: "title reads screens.appLock.current_title; current → set_passcode → confirm_passcode, then back to security_settings" }
+  # security › change passcode (enriched 2026-12-08)
+  - { id: sec_current_ok, from: passcode_entry, trigger: "correct current passcode (security mode)", to: set_passcode }
+  - { id: sec_current_wrong, from: [passcode_entry, passcode_wrong], trigger: "wrong current passcode (security mode)", to: passcode_wrong, side_effects: ["onAuthFailure() → ATTEMPT_RECORDED"], note: "same 5-attempt limit as unlock; the 5th signs out (u_lockout)" }
+  - { id: sec_new_ok, from: confirm_passcode, trigger: "4th digit matches (security mode)", to: security_settings, side_effects: ["store the new passcode hash"] }
+  - { id: sec_change_back, from: [passcode_entry, set_passcode, confirm_passcode, confirm_mismatch], trigger: "back (security mode)", to: security_settings, note: "nothing changes until the new passcode is confirmed" }
+  - { id: sec_back, from: security_settings, trigger: "top app bar back", to: settings }
+  - { id: sec_bio_check_fail, from: security_settings, trigger: "switch on → Cancelled | Failure", to: security_settings, note: "switch stays off; nothing saved" }

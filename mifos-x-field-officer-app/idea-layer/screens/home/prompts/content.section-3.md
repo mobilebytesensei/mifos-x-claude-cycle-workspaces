@@ -3,4 +3,4 @@
 > Composition fragment. Compose into the parent (content.md). DESIGN.md is the contract.
 
 ## Composition (top → bottom, continued)
-8. **list** (#recent_card) — "Recently opened" (repeated rows; no demo rows for this state) — on_click: { action: open_recent_record, target: clientdetail-groupdetail-centerdetail-loansummary-by-type }
+11. **navigation** (#nav_bar) — description: "role-derived sections from `navigation` — bar (compact), rail with labels + Create FAB (medium), permanent drawer with app-profile brand header (expanded)"

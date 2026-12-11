@@ -1,0 +1,466 @@
+# individualCollectionSheet — UI contract. IMPORTED from source 2026-12-10 (as built) and RE-ENRICHED the same day for
+# D12 + D13 (MIFOSAC-868 / MIFOSAC-869, Collect redesign) by /idea-feature-enrich --inline-mode.
+# Spec: FR-COL-01..08 (REQUIREMENTS.md, 2026-12-10), operator decisions 2026-12-10 (Today list · blank + one tap ·
+# inline chips with a details sheet · save online first, then on the phone). Audit: docs.yaml#as_built_audit.
+# Visual system: the D1 Stitch project 7827654798820675169 (Home's Next stop card, M3 list items, tonal chips).
+# The as-built contract is SUPERSEDED — see `replaces` at the end.
+
+schema_version: "3.1"
+screen_id: individualCollectionSheet
+name: Collect
+status: enriched
+archetype: workflow
+
+design_source:
+  tier: stitch
+  project: "https://stitch.google.com/projects/7827654798820675169"
+  reference_frames: ["Home", "Collect"]        # the approved D1 Collect frame is the visual reference
+  d12_d13_frames:                              # made 2026-12-10 in the Stitch web UI; reviewed; awaiting operator approval
+    - "Collect — Today"
+    - "Collect — Today · Offline"
+    - "Collect — Nothing today"
+    - "Collect — Run"
+    - "Collect — Run · Partly done"
+    - "Collect — Part payment"
+    - "Collect — Mark all paid"
+    - "Collect — Review"
+    - "Collect — Saved on this phone"
+    - "Collect — Sent"
+    - "Collect — Tablet"
+    - "Collect — Wide"
+  white_label: "no brand slot on these screens"
+  # Built 2026-12-10 (MIFOSAC-868/869). Where the build differs from the frames, on purpose:
+  as_built_differences:
+    - frames: ["Collect — Tablet", "Collect — Wide"]
+      decision: "no list + run two-pane; tablet and wide use the app's adaptive shell (rail / drawer) and the centred 720dp column every screen uses (as Search D5); a run opens as its own screen at every width (operator, 2026-12-10)"
+    - frames: ["Collect — Today", "Collect — Today · Offline"]
+      decision: "no Map toggle: the sheet carries no client location, so the map waits for a location source (D12 follow-up). 'N of M visited', Collected / Partly / Not paid and the filters All · Not yet · Partly · Overdue are built (2026-12-10) from a per-day record this phone keeps of every run it sends (core/datastore CollectionLogStore, 14 days, cleared on sign-out) plus the runs it still holds to send — the server's sheet stops listing a loan once it is paid, so a paid-off client comes back from that record"
+    - frames: ["Collect — Today", "Collect — Run", "Collect — Run · Partly done"]
+      decision: "built to the frames' measured values (Stitch, 2026-12-10); a run's title is the place on one line with the day beneath it ('Individual clients · Thu 10 Dec' does not fit 22sp on a phone); the days-late pill flows under its line when an amount leaves no room"
+    - frames: ["Collect — Sent"]
+      decision: "Share receipt shares a PDF (kmptoolkit cmp-pdf-generator): the app-profile organisation and brand mark, the run, one line per loan repaid with payment type, totals per currency, who was Not paid, 'Powered by Mifos Initiative'; the text receipt is the fallback when no PDF can be made"
+    - frames: ["Collect — Saved on this phone", "Collect — Sent"]
+      decision: "illustration = the onboarding offline officer art (collect_saved_hero.webp) for both"
+
+business_logic:
+  kind: composite
+  processing_kind: on_demand
+  library_refs: []
+  external_library_refs: [ktor, store5, room]
+  required_modules: [core/data, core/database, core/model, core/network, core/store, feature/collectionsheet]
+  description: >-
+    Today's collection work for the signed-in user. The Today list reads the meetings scheduled for today (centres and
+    groups whose collection-meeting calendar has today) and the individual collection sheet for the user's book (their
+    staff record) or, for whole-office users, the chosen office/officer/date. Rows are PEOPLE: a client's loans (and
+    savings, when real) are grouped under one row. A collection run starts blank; each person is marked Paid in full,
+    Part (amounts per loan) or Not paid. Review totals per currency and type. Save posts to the server first (individual:
+    collectionsheet saveCollectionSheet; meeting: centers|groups/{id} saveCollectionSheet with attendance); only when the
+    network fails is the run kept in the device outbox and sent later — before a late send the sheet for that date is
+    regenerated and any loan whose amount due already dropped is left out, so nothing posts twice.
+  description_author: "claude-via-idea-feature-enrich"
+  description_authored_at: "2026-12-10T00:00:00Z"
+  rules:
+    - { id: people_not_loans, rule: "group the sheet's loans by clientId; a row shows the person and the sum of their loans per currency" }
+    - { id: blank_start, rule: "every person starts uncollected; nothing is posted for a person the officer has not marked; Not paid posts nothing" }
+    - { id: amount_due, rule: "amount due per loan = LoanCollectionSheet.amountDue (totalDue when sent, else principalDue + interestDue + feeDue — already net of payments, arrears included); label 'due incl. late' when it exceeds today's installment" }
+    - { id: per_currency, rule: "amounts are never added across currencies; headers, footers and Review list one line per currency" }
+    - { id: paid_in_full, rule: "Paid in full = every loan of the person at its amount due, payment type cash" }
+    - { id: part, rule: "Part opens payment_sheet; each loan's amount 0 ≤ amount ≤ amount due; an amount that does not parse is an error, never 0; at least one loan > 0; an amount off the loan currency's step (inMultiplesOf, from the loan account — the sheet reports 0) is refused 'This loan takes amounts in steps of MX$10', never rounded down by the server (MX$3 on a step-10 loan posted MX$0, device 2026-12-10)" }
+    - { id: kept_run_nothing_left, rule: "a kept run whose loans are all no longer owed when it is sent late stays FAILED in Sync & drafts with that reason, never leaves as if sent" }
+    - { id: mark_all, rule: "Mark all paid marks every uncollected person Paid in full after a confirmation listing the per-currency total" }
+    - { id: attendance, rule: "meeting runs only, with SAVEORUPDATEATTENDANCE_MEETING: present by default when a payment is recorded, otherwise unset; Not paid + absent is allowed" }
+    - { id: savings_when_real, rule: "savings due/deposit render only when the sheet carries a savings account id and a due > 0 and the user has DEPOSIT_SAVINGSACCOUNT" }
+    - { id: online_first, rule: "Save sends at once; MutationResult Blocked(OFFLINE) or a network failure → the run is kept in the outbox; a server rejection (4xx) is shown with its message and stays editable — never queued, never retried silently" }
+    - { id: no_double_post, rule: "an outbox run is sent only after regenerating the sheet for its date; loans whose amountDue fell below the queued amount since are dropped and reported" }
+    - { id: scope, rule: "user with a staff record → their own book (staffId); whole-office users (no staff record, or office-wide read) get the office/officer/date filter; default office = user's office, date = today (calendar date when business dates are off)" }
+
+feature_profile:
+  combo_id: workflow_write_offline
+  facets: [list, write, offline, finance, input]
+  archetype: screen-content
+  store_archetype: NETWORK_WITH_CACHE   # sheets per (scope, date); writes through MutationGateway with an outbox fallback
+  recipe_ref: CORE_STORE.md
+  heal: auto
+
+permissions:
+  READ_COLLECTIONSHEET: "the Collect section itself (tab, Today list, runs) — without it Collect is hidden"
+  SAVE_COLLECTIONSHEET: "Save on an individual run"
+  SAVECOLLECTIONSHEET_CENTER: "Save on a centre meeting run"
+  SAVECOLLECTIONSHEET_GROUP: "Save on a group meeting run"
+  SAVEORUPDATEATTENDANCE_MEETING: "attendance toggles on meeting runs"
+  DEPOSIT_SAVINGSACCOUNT: "savings deposit lines (only when real — rule savings_when_real)"
+  READ_STAFF: "officer picker in the filter sheet (whole-office users)"
+  no_save_permission: "the run is read-only: amounts and status show, chips and Save are hidden (never disabled)"
+
+# ──────────────── STATES ────────────────
+states: [today_loading, today_content, today_offline, no_collections_today, sheet_error, run_blank, run_partly, mark_all_confirm, payment_sheet, review, saving, sent, saved_on_phone, send_failed]
+initial_state: today_loading
+
+state_detail:
+  - id: today_loading
+    kind: loading
+    screen: collectToday
+    components: [today_header, today_shimmer]
+    note: "Today-list-shaped shimmer (NFR-PROG-02) — never a spinner or the Mifos Lottie"
+  - id: today_content
+    kind: content
+    screen: collectToday
+    components: [today_header, filter_chips, meetings_today, clients_due, map_toggle, search_action]
+    demo_data: &today
+      date: "Thu 10 Dec"
+      due: ["₹1,24,500"]
+      visited: { done: 4, total: 30 }
+      meetings:
+        - { name: "Rampur Centre", time: "10:00", distance: "3.4 km", members: 12, due: "₹24,000", status: not_yet }
+        - { name: "Sitapur Mahila Group", time: "14:30", distance: "7.1 km", members: 9, due: "₹18,450", status: partly, progress: "5 of 9" }
+      clients:
+        - { initials: "LD", name: "Lakshmi Devi", loans: 2, due: "₹4,500", status: collected }
+        - { initials: "MK", name: "Meena Kumari", loans: 1, due: "₹25,000", late_days: 45, status: not_yet }
+        - { initials: "AS", name: "Asha Singh", loans: 1, due: "₹4,000", status: partly, collected: "₹3,000" }
+        - { initials: "RP", name: "Radha Patel", loans: 1, due: "₹2,200", status: not_yet }
+  - id: today_offline
+    kind: offline
+    screen: collectToday
+    components: [today_header, offline_line, filter_chips, meetings_today, clients_due]
+    note: "no network: the downloaded sheet for today; one line 'Offline · from this phone, downloaded {time}'"
+  - id: no_collections_today
+    kind: empty
+    screen: collectToday
+    components: [today_header, no_collections_block]
+    note: "nothing due today: one line + the next meeting day when known; whole-office users also see 'Change office or date'"
+  - id: sheet_error
+    kind: error
+    screen: collectToday
+    components: [today_header, error_block]
+    note: "the sheet could not be generated and nothing is on the phone: the server's message + Retry"
+  - id: run_blank
+    kind: content
+    screen: collectionRun
+    components: [run_header, run_filter_chips, people_list, run_footer]
+    note: "every person uncollected; footer 'Nothing collected yet' with Review disabled-looking text but Mark all paid in the overflow"
+    demo_data:
+      title: "Rampur Centre · 10:00"
+      people:
+        - { initials: "LD", name: "Lakshmi Devi", loans: ["Business loan ₹3,000", "Emergency loan ₹1,500"], due: "₹4,500" }
+        - { initials: "MK", name: "Meena Kumari", loans: ["Business loan ₹25,000"], due: "₹25,000", late_days: 45 }
+        - { initials: "AS", name: "Asha Singh", loans: ["Business loan ₹4,000"], due: "₹4,000" }
+  - id: run_partly
+    kind: content
+    screen: collectionRun
+    components: [run_header, run_filter_chips, people_list, run_footer]
+    demo_data:
+      collected: { people: 7, of: 12, amounts: ["₹16,200"] }
+      people:
+        - { name: "Lakshmi Devi", status: paid_in_full, collected: "₹4,500", attendance: present }
+        - { name: "Meena Kumari", status: not_paid, attendance: absent }
+        - { name: "Asha Singh", status: part, collected: "₹3,000 of ₹4,000", attendance: present }
+  - id: mark_all_confirm
+    kind: dialog
+    screen: collectionRun
+    components: [mark_all_dialog]
+    demo_data: { people: 5, amounts: ["₹33,700"] }
+  - id: payment_sheet
+    kind: dialog
+    screen: paymentSheet
+    components: [payment_sheet]
+    demo_data: { person: "Asha Singh", loans: [{ name: "Business loan #000004521", due: "₹4,000", amount: "3,000" }], payment_type: Cash }
+  - id: review
+    kind: content
+    screen: collectionReview
+    components: [review_totals, review_not_collected, review_short, cash_in_hand, save_button]
+    demo_data:
+      totals: [{ currency: "₹", repayments: "₹16,200", loans: 9 }]
+      not_collected: 5
+      short: [{ name: "Asha Singh", collected: "₹3,000", due: "₹4,000" }]
+      cash_in_hand: "₹16,200"
+  - id: saving
+    kind: loading
+    screen: collectionReview
+    components: [save_overlay]
+    note: "the Mifos Lottie overlay (NFR-PROG-01) — the only progress indicator on submit"
+  - id: sent
+    kind: success
+    screen: collectionSaved
+    components: [saved_header, saved_totals, share_receipt, done_button]
+  - id: saved_on_phone
+    kind: success
+    screen: collectionSaved
+    components: [saved_on_phone_header, saved_totals, open_sync_drafts, done_button]
+    note: "'Saved on this phone — sends when you're back online'"
+  - id: send_failed
+    kind: error
+    screen: collectionReview
+    components: [server_rejection_line, review_totals, save_button]
+    note: "the server rejected the run (4xx): its message, the run stays editable; never queued"
+
+visual_assets:
+  - id: collect_done_illustration
+    kind: illustration
+    role: success
+    intent: "a calm check-mark scene for Sent / Saved on this phone, in the D1 illustration style (indigo, warm flat)"
+    produced_by: /idea-art
+    states: [sent, saved_on_phone]
+    consistency: d1-illustration-character
+  - id: no_collections_illustration
+    kind: illustration
+    role: empty-state
+    intent: "the D1 field officer resting — nothing to collect today"
+    produced_by: /idea-art
+    states: [no_collections_today]
+    consistency: d1-illustration-character
+
+# ──────────────── SHELL (RULE-APP-SHELL-001) ────────────────
+shell:
+  top_app_bar_visible: true
+  bottom_navigation_visible: true          # Collect tab (compact)
+  navigation_rail_visible: true            # medium
+  navigation_drawer_visible: true          # expanded
+  fab_visible: false
+
+layout:
+  compact: "Today list → run as a pushed page; payment details as a bottom sheet; Review as a pushed page; 16dp gutters"
+  medium: "two panes: Today list (left, 360dp) and the selected run (right); payment sheet as a side sheet"
+  expanded: "drawer + two panes (Today 400dp, run fills the rest); never a phone-width column"
+
+# ──────────────── COMPONENTS ────────────────
+components:
+  # ── collectToday ──
+  - id: today_header
+    screen: collectToday
+    type: header
+    testTag: collect_today_header
+    shows: "'{weekday d Mon}' · one '{amount} due' per currency · thin determinate bar 'N of M visited'"
+  - id: filter_chips
+    screen: collectToday
+    type: chip_group
+    testTag: collect_today_filters
+    items: [all, not_yet, partly, overdue]
+    on_click:
+      action: filter_today
+      action_contract: { effect: transform_state, description: "Shows only meetings and people in that status." }
+  - id: scope_filter
+    screen: collectToday
+    type: icon_button
+    testTag: collect_scope_filter
+    visible_when: "whole-office user (rule scope)"
+    on_click:
+      action: open_scope_sheet
+      action_contract: { effect: transform_state, description: "Opens office / officer / date pickers; applying regenerates the list." }
+  - id: search_action
+    screen: collectToday
+    type: icon_button
+    testTag: collect_search
+    on_click:
+      action: open_search
+      action_contract: { effect: transform_state, description: "Turns the title into a name field that filters today's people; closing it clears the filter (no request)." }
+  - id: map_toggle
+    screen: collectToday
+    type: segmented_button
+    testTag: collect_map_toggle
+    items: [list, map]
+    on_click:
+      action: toggle_map
+      action_contract: { effect: transform_state, description: "Switches between the list and the D12 route map; offline the list stays available." }
+  - id: meetings_today
+    screen: collectToday
+    type: list
+    container: section
+    testTag: collect_meetings_today
+    title_ref: collect_meetings_today
+    item: "card: name · time · distance · members · amount due · status (Not yet / 'N of M' / Collected) · Start"
+    hidden_when: "no meeting today in scope"
+    item_on_click:
+      action: start_meeting_run
+      target: collectionRun
+      action_contract: { effect: navigate, description: "Opens the meeting's collection run (centre or group sheet for today)." }
+  - id: clients_due
+    screen: collectToday
+    type: list
+    container: section
+    testTag: collect_clients_due
+    title_ref: collect_clients_due
+    item: "row: initials · name · 'N loans' · amount due per currency · days-late badge (when overdue) · status chip"
+    item_on_click:
+      action: open_person_in_run
+      target: collectionRun
+      action_contract: { effect: navigate, description: "Opens the individual run scrolled to this person." }
+  - id: today_shimmer
+    screen: collectToday
+    type: shimmer
+  - id: offline_line
+    screen: collectToday
+    type: inline_banner
+    copy: "Offline · from this phone, downloaded {time}"
+  - id: no_collections_block
+    screen: collectToday
+    type: empty_state
+    copy: "Nothing to collect today"
+    asset: no_collections_illustration
+  - id: error_block
+    screen: collectToday
+    type: error_state
+    on_click:
+      action: retry
+      action_contract: { effect: call_api, description: "Generates today's sheet again." }
+
+  # ── collectionRun ──
+  - id: run_header
+    screen: collectionRun
+    type: top_app_bar
+    shows: "meeting name · time, or 'Individual clients · {date}'; overflow: Mark all paid"
+  - id: run_filter_chips
+    screen: collectionRun
+    type: chip_group
+    items: [all, not_yet, part, paid, not_paid]
+    on_click:
+      action: filter_run
+      action_contract: { effect: transform_state, description: "Shows only people in that state." }
+  - id: people_list
+    screen: collectionRun
+    type: lazy_column
+    testTag: collection_run_people
+    item: person_row
+  - id: person_row
+    screen: collectionRun
+    type: list_item
+    testTag: "collection_run_person_{clientId}"
+    fields: [initials, name, "each loan: product · amount due", "savings due (rule savings_when_real)", "days-late badge", "attendance toggle (meeting runs)"]
+    actions:
+      - id: paid_in_full
+        label_ref: collect_paid_in_full
+        on_click:
+          action: mark_paid
+          action_contract: { effect: transform_state, description: "Records every loan of this person at its amount due, cash." }
+      - id: part
+        label_ref: collect_part
+        on_click:
+          action: open_payment_sheet
+          target: paymentSheet
+          action_contract: { effect: transform_state, description: "Opens the payment sheet for this person." }
+      - id: not_paid
+        label_ref: collect_not_paid
+        on_click:
+          action: mark_not_paid
+          action_contract: { effect: transform_state, description: "Records nothing for this person and marks them visited." }
+      - id: attendance
+        visible_when: "meeting run + SAVEORUPDATEATTENDANCE_MEETING"
+        on_click:
+          action: toggle_attendance
+          action_contract: { effect: transform_state, description: "Present / absent for this meeting." }
+  - id: mark_all_dialog
+    screen: collectionRun
+    type: dialog
+    copy: "Mark {n} people as paid in full? {amount per currency}"
+    actions:
+      - id: confirm
+        on_click:
+          action: mark_all_paid
+          action_contract: { effect: transform_state, description: "Marks every uncollected person Paid in full." }
+      - { id: cancel, action: dismiss }
+  - id: run_footer
+    screen: collectionRun
+    type: bottom_bar
+    testTag: collection_run_footer
+    shows: "'{n} collected' · one amount per currency"
+    on_click:
+      action: open_review
+      target: collectionReview
+      action_contract: { effect: navigate, description: "Opens Review for this run." }
+
+  # ── paymentSheet ──
+  - id: payment_sheet
+    screen: paymentSheet
+    type: bottom_sheet
+    testTag: collection_payment_sheet
+    fields:
+      - { key: amount_per_loan, type: currency_field, rule: "0 ≤ amount ≤ amount due; unparseable → error; off the currency step → error naming the step" }
+      - { key: payment_type, type: dropdown, default: cash, from: "sheet.paymentTypeOptions" }
+      - { key: receipt_number, type: text_field, optional: true }
+      - { key: payment_details, type: fields, visible_when: "payment type ≠ cash", items: [account_number, cheque_number, routing_code, bank_number] }
+    actions:
+      - id: done
+        on_click:
+          action: save_part_payment
+          action_contract: { effect: transform_state, description: "Records this person's amounts and payment details." }
+      - { id: cancel, action: dismiss }
+
+  # ── collectionReview ──
+  - id: review_totals
+    screen: collectionReview
+    type: card
+    shows: "per currency: repayments (amount, loans) · savings deposits (when any)"
+  - id: review_not_collected
+    screen: collectionReview
+    type: list_item
+    shows: "'{n} not collected' → expands to the people"
+  - id: review_short
+    screen: collectionReview
+    type: list
+    shows: "short payments highlighted in the due colour: name · collected of due"
+  - id: cash_in_hand
+    screen: collectionReview
+    type: list_item
+    shows: "cash collected per currency"
+  - id: save_button
+    screen: collectionReview
+    type: button
+    testTag: collection_save
+    visible_when: "the user holds the save permission for this run type"
+    on_click:
+      action: save_run
+      action_contract:
+        effect: call_api
+        library_refs: []
+        external_library_refs: [ktor]
+        description: "Sends the run to the server; on a network failure keeps it on the phone and sends it later (rule online_first)."
+  - id: save_overlay
+    screen: collectionReview
+    type: overlay
+    source: AppProgressIndicatorOverlay
+  - id: server_rejection_line
+    screen: collectionReview
+    type: inline_banner
+    copy: "Not saved: {server message}"
+
+  # ── collectionSaved ──
+  - id: saved_header
+    screen: collectionSaved
+    type: header
+    copy: "Collection sent"
+    asset: collect_done_illustration
+  - id: saved_on_phone_header
+    screen: collectionSaved
+    type: header
+    copy: "Saved on this phone — sends when you're back online"
+    asset: collect_done_illustration
+  - id: saved_totals
+    screen: collectionSaved
+    type: card
+  - id: share_receipt
+    screen: collectionSaved
+    type: button
+    on_click:
+      action: share_receipt
+      action_contract: { effect: share, description: "Shares a PDF receipt (organisation from app-profile, run, one line per loan repaid, totals per currency, Not paid); a text receipt when no PDF can be made." }
+  - id: open_sync_drafts
+    screen: collectionSaved
+    type: button
+    on_click:
+      action: open_sync_drafts
+      target: syncAndDrafts
+      action_contract: { effect: navigate, description: "Opens Sync & drafts where the queued run waits." }
+  - id: done_button
+    screen: collectionSaved
+    type: button
+    on_click:
+      action: back_to_today
+      target: collectToday
+      action_contract: { effect: navigate, description: "Returns to the Today list, refreshed." }
+
+replaces:
+  - "newCollectionSheet form (office, repayment date, staff, Generate, Clear) as the start — now a scope filter for whole-office users"
+  - "one card per LOAN — rows are people"
+  - "every loan pre-filled at its full due ('Collecting …') — every person starts blank"
+  - "one Submit posting every loan — Review, then Save"
+  - "OnlineRequired save — online first, outbox on network failure (rule online_first, no_double_post)"
+  - "summary total adding currencies — one line per currency"

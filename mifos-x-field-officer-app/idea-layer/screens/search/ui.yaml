@@ -1,0 +1,416 @@
+# search — UI contract. IMPORTED from source by /idea-feature-import 2026-12-08 (as built: feature/home/search).
+# RE-ENRICHED 2026-12-08 for D5 (MIFOSAC-861, Global search) by /idea-feature-enrich. Spec: plan-layer/plans/
+# PLAN-r1-screen-design-261207-001.md §D5 content proposal, decided by the operator 8 Dec (search as you type, Exact
+# match removed, create FAB removed); FR-SRCH-01..06; IA: RESEARCH-navigation-ia-261207-001.md (hide, never disable).
+# Visual system: the D1 Stitch project 7827654798820675169 (Home's search bar, M3 list items, tonal chips).
+# The as-built contract is SUPERSEDED — see `replaces` at the end.
+
+schema_version: "3.1"
+screen_id: search
+name: Search
+status: enriched
+archetype: search
+
+design_source:
+  tier: stitch
+  project: "https://stitch.google.com/projects/7827654798820675169"
+  reference_frames: ["Home"]          # the search bar it grows out of
+  d5_frames: ["Search — Recents", "Search — Results", "Search — Clients only", "Search — No results", "Search — Offline", "Search — Server error", "Search — Searching", "Search — Tablet", "Search — Wide"]
+  white_label: "no brand slot on this screen"
+
+business_logic:
+  kind: composite
+  processing_kind: on_demand
+  library_refs: []
+  external_library_refs: [ktor, store5, room]
+  required_modules: [core/data, core/database, core/model, core/network, core/store, feature/home]
+  description: "Search-as-you-type over the records this user may read. A query of 2+ characters, after a short pause (or the keyboard Search key), first matches records already on the device (offline download tables) and shows them at once, then calls GET /search with the selected type and merges the server hits, de-duplicated by type + id (server row wins, device office kept). A newer query cancels the older one. Types the user cannot read are never queried, shown or offered as chips. Recent searches (last 5 queries) and recently opened records (last 5) are kept on the device per signed-in user and cleared on sign-out."
+  description_author: "claude-via-idea-feature-enrich"
+  description_authored_at: "2026-12-08T00:00:00Z"
+  rules:
+    - { id: min_chars, rule: "search starts at 2 trimmed characters after ~300 ms without typing; the keyboard Search key searches at once; a blank or 1-character query shows the recents" }
+    - { id: readable_types, rule: "type ∈ {client: READ_CLIENT, group: READ_GROUP, centre: READ_CENTER, loan: READ_LOAN, savings: READ_SAVINGSACCOUNT}; only readable types are queried (server `resource` = the readable set when All) and shown" }
+    - { id: chips_when_two_plus, rule: "chips render only when 2+ types are readable; 'All' is selected by default" }
+    - { id: group_cap, rule: "All: up to 3 rows per type with 'See all N' (selects that chip); a type chip: every row of that type, no header" }
+    - { id: device_first, rule: "device matches render first; server hits merge in without reordering rows the officer may be about to tap (append below their group's device rows)" }
+    - { id: recents, rule: "a search is saved to Recent searches when a result is opened or the Search key is pressed; max 5, newest first, de-duplicated; Recently opened = the last 5 records opened from anywhere in the app" }
+
+feature_profile:
+  combo_id: remote_read_query
+  facets: [remote, offline, input]
+  archetype: screen-content
+  store_archetype: NETWORK_WITH_CACHE   # GET /search per key; device matches come from the offline tables (OFFLINE_LOCAL_ONLY reads)
+  recipe_ref: CORE_STORE.md
+  heal: auto
+
+permissions:
+  READ_CLIENT: "Clients chip, client rows"
+  READ_GROUP: "Groups chip, group rows"
+  READ_CENTER: "Centres chip, centre rows"
+  READ_LOAN: "Loans chip, loan rows"
+  READ_SAVINGSACCOUNT: "Savings chip, savings rows"
+  none_readable: "Home hides its search bar; Search is unreachable (no empty search screen)"
+
+# ──────────────── STATES ────────────────
+states: [idle_recents, no_recents, searching, results_grouped, results_single_type, no_results, offline, server_error]
+initial_state: idle_recents
+
+state_detail:
+  - id: idle_recents
+    kind: content
+    components: [search_field, type_chips, recent_searches, recently_opened]
+    note: "opened from Home's search bar: field focused, keyboard up; nothing typed yet"
+    demo_data:
+      recentSearches: ["Rampur", "Meena Kumari", "000004521"]
+      recentlyOpened:
+        - { type: client, name: "Lakshmi Devi", meta: "000000012 · Rampur Centre" }
+        - { type: centre, name: "Rampur Centre", meta: "Tue 10:00 · 12 clients" }
+        - { type: loan, name: "Business loan · Meena Kumari", meta: "000004530" }
+        - { type: group, name: "Sitapur Mahila Group", meta: "Sitapur Centre · 9 members" }
+  - id: no_recents
+    kind: empty
+    components: [search_field, type_chips, no_recents_hint]
+    note: "first use on this device: one quiet line of guidance, no illustration, no empty boxes"
+  - id: searching
+    kind: loading
+    components: [search_field, type_chips, results_shimmer]
+    note: "query typed, nothing on the device matched yet and the server has not answered: result-shaped shimmer rows (NFR-PROG-02) — never a spinner or the Mifos Lottie"
+    demo_data: { query: "Laks" }
+  - id: results_grouped
+    kind: content
+    components: [search_field, type_chips, result_groups]
+    note: "All selected: one group per type with header + count, up to 3 rows, See all N"
+    demo_data:
+      query: "Laks"
+      groups:
+        - type: client
+          count: 4
+          rows:
+            - { initials: "LD", name: "Lakshmi Devi", account: "000000012", parent: "Rampur Centre", status: active }
+            - { initials: "LB", name: "Lakshmi Bai", account: "000000047", parent: "Sitapur Mahila Group", status: active }
+            - { initials: "LR", name: "Lakshmana Rao", account: "000000081", parent: "Rampur Centre", status: pending }
+        - type: group
+          count: 1
+          rows:
+            - { name: "Lakshmi Self-Help Group", account: "000000203", parent: "Rampur Centre", status: active }
+        - type: loan
+          count: 2
+          rows:
+            - { name: "Business loan", account: "000004521", parent: "Lakshmi Devi", status: active }
+            - { name: "Agriculture loan", account: "000004488", parent: "Lakshmi Bai", status: closed }
+        - type: savings
+          count: 1
+          rows:
+            - { name: "Voluntary savings", account: "000007812", parent: "Lakshmi Devi", status: active }
+  - id: results_single_type
+    kind: content
+    components: [search_field, type_chips, result_list]
+    note: "a type chip selected (here Clients, e.g. from 'See all 4'): every row of that type, no group header"
+    demo_data: { query: "Laks", chip: clients, count: 4, extra_row: { initials: "LK", name: "Lakshmi Kumari", account: "000000096", parent: "Kheri Centre", status: closed } }
+  - id: no_results
+    kind: empty
+    components: [search_field, type_chips, no_results_block]
+    note: "nothing on the device or the server; with a chip selected, offer 'Search all types'"
+    demo_data: { query: "Laksmy", chip: clients }
+  - id: offline
+    kind: offline
+    components: [search_field, type_chips, offline_line, result_groups]
+    note: "no network: searches the data on the device only; one line above the results"
+    demo_data: { query: "Laks", groups: "client 2 (Lakshmi Devi, Lakshmi Bai) + loan 1 (Business loan) — the records downloaded for offline" }
+  - id: server_error
+    kind: error
+    components: [search_field, type_chips, server_error_line, result_groups]
+    note: "GET /search failed: device results stay; one line with Retry above them"
+
+visual_assets: []                     # data-driven list; initials and type icons only
+
+# ──────────────── SHELL (RULE-APP-SHELL-001) ────────────────
+shell:
+  top_app_bar_visible: false          # the search field IS the top of the screen (M3 search view)
+  bottom_navigation_visible: false    # compact: full-screen search view over Home
+  navigation_rail_visible: true       # medium (600–1239dp): rail stays, content in a 720dp column
+  navigation_drawer_visible: true     # expanded (≥1240dp): drawer stays
+  fab_visible: false                  # FR-SRCH-06: no create FAB on Search
+
+global_search:                         # operator decision 2026-12-09 (MIFOSAC-831 build)
+  presentation: >-
+    One search used everywhere, as an OVERLAY: tapping a screen's search bar or search icon grows the search view out
+    of it (Material 3 expanded full-screen search bar — container transform; system Back or the back arrow closes it
+    and clears the query). Not a pushed page. Built as GlobalSearchBar (wraps the screen's own collapsed bar/icon) +
+    GlobalSearchOverlay (the expanded view), sharing one SearchBarState.
+  scope: >-
+    Each place passes a SearchScope: Home = everything the user may read; a section narrows to its own kind (e.g.
+    Clients list = clients) and keeps its own Recent searches. Permissions narrow further. Notes / addresses /
+    documents inside a record are a later scope (GET /search does not cover them; matched on the device).
+  adoption: "this PR: Home. Clients / Groups / Centres lists and in-record scopes adopt it next, one ticket each."
+  store: >-
+    One `globalSearch` store, NETWORK_WITH_CACHE (createStore): source of truth = the downloaded clients, groups,
+    centres and their accounts that match (read from the rows their stores hold; name, account number, phone; reactive)
+    merged with the server's last answer for the same key, held in memory only; fetcher = GET /search. The screen reads
+    one stream: device rows at once, isRefreshing while the server is asked, merged rows when it answers, lastError
+    (network → offline line, other → server-error line) with the device rows kept.
+
+layout:
+  compact: "full-screen M3 search view: field at the top (back arrow · query · clear), chips under it, then the list; 16dp gutters"
+  medium: "navigation rail visible; the search view is a 720dp column, centred in the content area"
+  expanded: "navigation drawer visible; same 720dp column; never a phone-width column in a wide canvas"
+
+# ──────────────── COMPONENTS ────────────────
+components:
+  - id: search_field
+    type: search_view_field
+    testTag: search_field
+    placeholder_by_role: { field_officer: "{strings.screens.home.search_hint}", supervisor: "{strings.screens.home.search_hint_supervisor}", report_viewer: "{strings.screens.home.search_hint_viewer}" }
+    description: "M3 search view header: 56dp, surfaceContainerHigh, autofocus with the keyboard up; leading back arrow, trailing clear (×) while text is present. No Exact match option."
+    leading:
+      id: back
+      a11y_label: "{strings.screens.search.back}"
+      on_click:
+        action: navigate_back
+        target: home
+        action_contract:
+          effect: navigate
+          library_refs: []
+          description: "Closes Search and returns to Home (the query is not kept)."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+    trailing:
+      id: clear_query
+      a11y_label: "{strings.screens.search.clear_query}"
+      visible_when: "query not empty"
+      on_click:
+        action: clear_query
+        target: idle_recents
+        action_contract:
+          effect: transform_state
+          library_refs: []
+          description: "Empties the field, cancels any search in flight and shows the recents again."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+    on_change:
+      action: query_changed
+      target: searching
+      action_contract:
+        effect: call_api
+        library_refs: []
+        external_library_refs: [ktor, store5, room]
+        description: "At 2+ characters after a short pause, matches device records at once and calls GET /search; a newer query cancels the older one; under 2 characters shows the recents."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+    on_submit:
+      action: search_now
+      target: searching
+      action_contract:
+        effect: call_api
+        library_refs: []
+        external_library_refs: [ktor, store5, room]
+        description: "Keyboard Search key: searches immediately and saves the query to Recent searches."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: type_chips
+    type: filter_chip_row
+    testTag: search_type_chips
+    scroll: horizontal
+    visible_when: "2+ readable types"
+    options:
+      - { id: all, label: "{strings.screens.search.chip_all}", default: true }
+      - { id: clients, label: "{strings.screens.search.chip_clients}", permission: [READ_CLIENT], api_value: clients }
+      - { id: groups, label: "{strings.screens.search.chip_groups}", permission: [READ_GROUP], api_value: groups }
+      - { id: centres, label: "{strings.screens.search.chip_centres}", permission: [READ_CENTER], api_value: groups, client_filter: "entityType == CENTER" }   # /search has no centres resource; centres come back under groups
+      # the Groups chip likewise filters entityType == GROUP so centres never appear under Groups
+      - { id: loans, label: "{strings.screens.search.chip_loans}", permission: [READ_LOAN], api_value: loans }
+      - { id: savings, label: "{strings.screens.search.chip_savings}", permission: [READ_SAVINGSACCOUNT], api_value: savings }
+    style: "M3 filter chips, single-select; selected = secondaryContainer with a check"
+    on_click:
+      action: select_type
+      target: results_single_type
+      action_contract:
+        effect: call_api
+        library_refs: []
+        external_library_refs: [ktor, store5]
+        description: "Selects one type (All = every readable type) and re-runs the current query for it; with no query it only scopes the next search."
+        action_contract_author: "claude-via-idea-feature-enrich"
+        action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: recent_searches
+    type: list_section
+    testTag: search_recent_searches
+    states: [idle_recents]
+    header: "{strings.screens.search.recent_searches}"
+    header_action:
+      id: clear_all
+      label: "{strings.screens.search.clear_all}"
+      on_click:
+        action: clear_recent_searches
+        target: idle_recents
+        action_contract:
+          effect: write_local
+          library_refs: []
+          external_library_refs: [room]
+          description: "Deletes every saved recent search for this user on this device."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+    item:
+      leading_icon: history
+      trailing:
+        id: remove_recent
+        icon: close
+        a11y_label: "{strings.screens.search.remove_recent}"
+        on_click:
+          action: remove_recent_search
+          action_contract:
+            effect: write_local
+            library_refs: []
+            external_library_refs: [room]
+            description: "Removes this one query from Recent searches."
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-12-08T00:00:00Z"
+      on_click:
+        action: run_recent_search
+        target: searching
+        action_contract:
+          effect: call_api
+          library_refs: []
+          external_library_refs: [ktor, store5, room]
+          description: "Puts the saved query back in the field and searches it."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: recently_opened
+    type: list_section
+    testTag: search_recently_opened
+    states: [idle_recents]
+    header: "{strings.screens.search.recently_opened}"
+    item:
+      leading: "40dp tonal circle with the type icon (person, groups, location_city, request_quote, savings)"
+      lines: ["name", "account number · parent or meeting"]
+      on_click:
+        action: open_record
+        targets: { client: clientDetail, group: groupDetail, centre: centerDetail, loan: loanSummary, savings: savingsSummary }
+        action_contract:
+          effect: navigate
+          library_refs: []
+          description: "Opens the record again (works offline for records on the device)."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: no_recents_hint
+    type: supporting_text
+    testTag: search_no_recents
+    states: [no_recents]
+    text: "{strings.screens.search.no_recents}"
+    style: "bodyMedium, onSurfaceVariant, 24dp below the chips; no illustration"
+
+  - id: results_shimmer
+    type: shimmer
+    testTag: search_loading
+    states: [searching]
+    source: "core/designsystem RowLoadingShimmer + core-base/designsystem KptShimmerLoadingBox"
+    layout: "a section-label bar, then 5 result-shaped rows: 40dp circle + title bar ~55% + supporting bar ~35% + a short chip bar at the end"
+    a11y: { role: progressbar, contentDescription: "{strings.screens.search.loading}" }
+    description: "NFR-PROG-02 — never a spinner and never the Mifos Lottie"
+
+  - id: result_groups
+    type: grouped_list
+    testTag: search_results
+    states: [results_grouped, offline, server_error]
+    group:
+      header: "{strings.screens.search.group_header}"         # "Clients · 4" — titleSmall, primary
+      max_rows: 3
+      see_all:
+        label: "{strings.screens.search.see_all}"
+        visible_when: "count > 3"
+        on_click:
+          action: see_all_of_type
+          target: results_single_type
+          action_contract:
+            effect: transform_state
+            library_refs: []
+            description: "Selects that type's chip and lists every match of the type."
+            action_contract_author: "claude-via-idea-feature-enrich"
+            action_contract_authored_at: "2026-12-08T00:00:00Z"
+    row: &result_row
+      testTag: "search_result_{type}_{id}"
+      leading: "40dp circle: initials for clients, type icon on a tonal circle for groups, centres, loans, savings"
+      headline: "name (client / group / centre name; product name for an account)"
+      supporting: "account number · parent (centre for a client or group, client for a loan or savings account); office appended only for records on the device"
+      trailing: "status chip — Active (tertiary-tonal green), Pending (amber), Closed (neutral)"
+      status_labels: { active: "{strings.screens.search.status_active}", pending: "{strings.screens.search.status_pending}", closed: "{strings.screens.search.status_closed}" }
+      on_click:
+        action: open_result
+        targets: { client: clientDetail, group: groupDetail, centre: centerDetail, loan: loanSummary, savings: savingsSummary }
+        action_contract:
+          effect: navigate
+          library_refs: []
+          description: "Opens the record (client profile, group or centre detail, loan or savings summary), saves the query to Recent searches and the record to Recently opened."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: result_list
+    type: list
+    testTag: search_results
+    states: [results_single_type]
+    row: *result_row
+    note: "one type selected: no group header, every match"
+
+  - id: no_results_block
+    type: empty_block
+    testTag: search_no_results
+    states: [no_results]
+    title: "{strings.screens.search.no_results}"
+    body: "{strings.screens.search.no_results_hint}"
+    style: "text only, left-aligned under the chips; no illustration"
+    action:
+      id: search_all_types
+      label: "{strings.screens.search.search_all_types}"
+      visible_when: "a type chip other than All is selected"
+      on_click:
+        action: search_all_types
+        target: searching
+        action_contract:
+          effect: call_api
+          library_refs: []
+          external_library_refs: [ktor, store5]
+          description: "Selects All and searches the same query across every readable type."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+  - id: offline_line
+    type: inline_status
+    testTag: search_offline
+    states: [offline]
+    text: "{strings.screens.search.offline}"
+    style: { icon: cloud_off, tone: "onSurfaceVariant on surfaceContainerHigh", height: "40dp single line" }
+    a11y: { role: status, liveRegion: polite }
+
+  - id: server_error_line
+    type: inline_alert
+    testTag: search_server_error
+    states: [server_error]
+    text: "{strings.screens.search.server_error}"
+    style: { container: errorContainer, icon: error, height: "48dp single line" }
+    action:
+      id: retry
+      label: "{strings.screens.search.retry}"
+      on_click:
+        action: retry_server_search
+        target: searching
+        action_contract:
+          effect: call_api
+          library_refs: []
+          external_library_refs: [ktor, store5]
+          description: "Calls GET /search again for the current query; the device results stay meanwhile."
+          action_contract_author: "claude-via-idea-feature-enrich"
+          action_contract_authored_at: "2026-12-08T00:00:00Z"
+
+# ──────────────── REPLACES (the as-built contract, imported the same day) ────────────────
+replaces:
+  - { what: "primary-colour top app bar 'Search' with a back arrow", by: "the M3 search view field (back · query · clear)" }
+  - { what: "submit-only search (keyboard Search / button)", by: "search as you type after 2 characters + the keyboard Search key (operator decision)" }
+  - { what: "Exact match checkbox", by: "removed (operator decision)" }
+  - { what: "+ create FAB (client, centre, group)", by: "removed — Create lives on Home and All actions, D7 (operator decision)" }
+  - { what: "four chips (Clients, Groups, Loans, Savings) shown to everyone", by: "All + Centres + permission-gated chips; none when one type is readable" }
+  - { what: "flat list: description over raw entityType", by: "grouped rows with initials/icon, name, account number, parent and a status chip" }
+  - { what: "ScreenContent default loading / empty / error / no-network", by: "shimmer rows, no-results block, offline line with device results, server-error line with device results" }
+  - { what: "server-only results", by: "device results first, server results merged" }

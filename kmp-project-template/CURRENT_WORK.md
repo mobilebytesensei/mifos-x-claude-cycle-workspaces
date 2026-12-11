@@ -1,5 +1,27 @@
 # Current Work
 
+<!-- session-handoff:begin (written by core/scripts/session-handoff.sh — do not hand-edit) -->
+## Last Conversation
+
+- project: mifos-x/kmp-project-template
+- session_name: kmp-project-template
+- session_id: 348bcd72-3b3e-4e39-aa60-e945930ba49a
+- title: kmp-project-template
+- account: mbs
+- machine: Rajans-MacBook-Pro-4
+- saved_at: 2026-12-07T15:09:29Z
+- resume: claude-switch mbs --resume 348bcd72-3b3e-4e39-aa60-e945930ba49a
+
+### Where we left off
+
+- You: is there possible way we can switch between the profile
+- You: 54
+- You: check do we need to run /kmp-project-template-retrain ?
+- You: all kmp-project-tempalte are merged
+- You: 318 is not our that need to reviewed
+- Claude (last reply): Then there's nothing to retrain. Leaving #318 aside, everything else from your side is merged into `upstream/dev` (#320, #321, #322), and the training corpus is already at that commit (`6618d165`). The drift gate passes, so the corpus matches the latest merged template.
+<!-- session-handoff:end -->
+
 **Last Updated**: 2026-11-14
 **Active Project**: mifos-x/kmp-project-template (with mifos-x/mobile-wallet as the first sync target)
 **Branches**: framework=`session-framework-20261101164623912` · workspace=`session-mifos-x-20261031212222497` · template source=`session-kmp-project-template-20261110192515859` @ `08800762`

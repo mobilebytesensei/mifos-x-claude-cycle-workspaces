@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 73d62721f6c92cb496b0f706e89ba3457e601bc86be373a4fa13660e7478cc77
+ui_yaml_sha: 2668f7f1b85856aff97129136786f55930e8266a7e99f678dc2d73526a6fa659
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: 27b2c09b2e59051bbebe4b2ef4e4d2861ab7cc2f9fbf2170a7dbcc1b2cec2e08
+content_hash: ab324fbe6e1dfb1a53b7807f660ef67c598d3de5bf3a4298f56fa543f4cb8660
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,10 +24,11 @@ craft_rules_version: v1.5.0
 
 # home — content state
 
-> Auto-generated from screens/home/ui.yaml @ SHA 48befc6a91db3ad1
+> Auto-generated from screens/home/ui.yaml @ SHA a9ce8c932f71850c
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 > Composition split across section files (Stitch composes them by name).
+> DO NOT invent navigation, tabs, or screens beyond the declared app-shell (Home, Clients, Centers, Groups) plus the composition below. Every nav item you render MUST come from that list.
 
 ## Archetype: dashboard
 
@@ -41,14 +42,23 @@ craft_rules_version: v1.5.0
 ## State-specific behavior
 - Fully populated with the real demo content listed below.
 
+## Shell (app-shell resolved for this state)
+- Home: navigates to home
+- Clients: navigates to clients
+- Centers: navigates to centers
+- Groups: navigates to groups
+- Render MUST keep nav/bar elements consistent with the list above — present or absent, never partial.
+
 ## Composition (top → bottom) — split into 3 sections
 1. **section-1** — see screens/home/prompts/content.section-1.md
 2. **section-2** — see screens/home/prompts/content.section-2.md
 3. **section-3** — see screens/home/prompts/content.section-3.md
 
 ## Content source manifest
-- demo-data.meetings[0..1] (+1)
-- ui.yaml#/components[#quick_actions].properties.items[0..1]
+- ui.yaml#/components[#your_actions].properties.items[0..1]
+- ui.yaml#/components[#needs_attention].properties.items[0..1]
+- demo-data.waiting_for_approval[0..1]
+- demo-data.your_reports[0..1] (+1)
 
 ## Tokens (design-tokens roles consumed)
 - Colors: primary / secondary / surface / on-surface / on-surface-variant / error (M3 standard roles).

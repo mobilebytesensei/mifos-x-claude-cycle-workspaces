@@ -1,80 +1,122 @@
 # home — flow contract. AUTHORED via /idea-plan-add 2026-10-26.
+# RE-AUTHORED 2026-12-08 by /idea-feature-enrich home for D4 (MIFOSAC-860): Home per role, navigation by window size,
+# avatar menu, sync states. The 2026-10 card-dashboard transitions (partial_failure, retry_card) are retired —
+# each module keeps its cached content and the one Home alert is sync_failed.
 
 schema_version: "3.1"
 feature: home
 
 inbound_routes:
   - from: signin
-    when: "sign-in succeeds"
+    when: "a later sign-in succeeds (the first one goes through offlineSync first_run and appLock setup)"
     graph: authenticated
-    note: "Home tab start destination"
-  - from: bottom_nav
-    when: "Home tab tapped"
+    note: "Home is the start destination of the authenticated graph"
+  - from: appLock
+    when: "unlocked, or set-passcode / biometric offer finished"
+  - from: offlineSync
+    when: "first_run Continue / Later, through appLock setup"
+  - from: navigation
+    when: "Home section tapped (bar, rail or drawer)"
 
 entry_points:
   - route: HomeRoute
     params: {}
 
+role_resolution:
+  decided_by: "the session permission list (ui.yaml#roles) — never a role name"
+  order: [supervisor, field_officer, report_viewer]
+  note: "a user who is both a field officer and a supervisor sees the supervisor Home; the field officer modules stay one tap away under Collect / Clients"
+
 transitions:
   - id: load
     from: loading
     trigger: "screen opened"
-    to: [content, partial_failure, error, offline]
-    decided_by: "each card's ScreenState; the shell aggregates via aggregateDashboardProgress (error = every remote card failed with nothing cached)"
-    note: "cards never wait for each other; the header renders from the session at once"
+    to: [content, supervisor, report_viewer, no_meetings, first_sync, sync_failed, offline, error]
+    decided_by: "role_resolution, then: first download running → first_sync; failed outbox items → sync_failed; no network → offline; no meeting today → no_meetings; nothing loaded and nothing cached → error"
 
   - id: refresh
-    from: [content, partial_failure, offline]
+    from: [content, supervisor, report_viewer, no_meetings, offline, sync_failed]
     trigger: "pull to refresh"
-    to: [content, partial_failure, error, offline]
-    side_effects: ["retry every visible card stream (forceFresh)"]
+    to: [content, supervisor, report_viewer, no_meetings, offline, sync_failed]
+    side_effects: ["refresh every visible module's stream (forceFresh)"]
 
-  - id: retry_card
-    from: partial_failure
-    trigger: "card error retry tapped"
-    to: [content, partial_failure]
-    side_effects: ["that card's stream.retry() only"]
+  - id: first_sync_done
+    from: first_sync
+    trigger: "the first download finishes"
+    to: [content, no_meetings]
+    note: "the slim progress row disappears; modules already filled in as data arrived"
+
+  - id: retry_sync
+    from: sync_failed
+    trigger: "Retry on the sync alert"
+    to: [content, sync_failed]
+    side_effects: ["re-upload the failed outbox items"]
+
+  - id: back_online
+    from: offline
+    trigger: "network returns"
+    to: [content, sync_failed]
+    side_effects: ["waiting changes upload; modules refresh"]
 
   - id: retry_all
     from: error
-    trigger: "screen error retry tapped"
+    trigger: "screen error Retry"
     to: [loading]
-    side_effects: ["retry every visible card stream (forceFresh)"]
+    side_effects: ["retry every visible module stream (forceFresh)"]
+
+  - id: open_avatar_menu
+    from: [content, no_meetings, first_sync, sync_failed, offline, supervisor, report_viewer]
+    trigger: "avatar in the search bar tapped"
+    to: avatar_menu
+
+  - id: close_avatar_menu
+    from: avatar_menu
+    trigger: "scrim tapped / back"
+    to: content
 
   - id: permission_change
-    from: [content, partial_failure, error, offline]
+    from: [content, supervisor, report_viewer, no_meetings, first_sync, sync_failed, offline, error]
     trigger: "session re-signed in with a different permission set"
     to: loading
-    note: "card visibility is recomputed from the new permission list — no stale gated card survives a role change"
+    note: "role and module visibility are recomputed — no stale gated module survives a role change"
 
 outbound_routes:
-  - { to: individualCollectionSheet, when: "collections card button / quick action", params: { officeId: "scope.officeId", date: businessDate } }
-  - { to: checkerInbox, when: "queue_checker row" }
-  - { to: loanAccountList, when: "queue_awaiting_approval / queue_awaiting_disbursal", params: { status: "100|200", scope: own } }
-  - { to: clientList, when: "queue_pending_clients", params: { status: pending } }
-  - { to: loanReschedules, when: "queue_reschedules" }
-  - { to: syncAndDrafts, when: "queue_drafts" }
-  - { to: centerDetail, when: "meeting_row (center)", params: { centerId: "meeting.entityId" } }
-  - { to: groupDetail, when: "meeting_row (group)", params: { groupId: "meeting.entityId" } }
-  - { to: createNewClient, when: "qa_new_client" }
-  - { to: createGroup, when: "qa_new_group" }
-  - { to: createCenter, when: "qa_new_center" }
-  - { to: runReports, when: "qa_run_reports" }
-  - { to: search, when: "qa_search or the top-bar Search icon" }
-  - { to: pathTracker, when: "qa_path_tracker" }
-  - { to: notifications, when: "top-bar Notifications icon (2026-11-28 redesign)" }
-  - { to: profile, when: "top-bar avatar menu → Profile (2026-11-28 redesign; was the greeting avatar)" }
-  - { to: settings, when: "top-bar avatar menu → Settings (2026-11-28 redesign; was the greeting gear)" }
-  - { to: "clientDetail | groupDetail | centerDetail | loanSummary", when: "recent_row (by type)" }
+  - { to: search, when: "search bar tapped" }
+  - { to: offlineSync, when: "sync icon, first_sync row, avatar menu › Offline & sync" }
+  - { to: individualCollectionSheet, when: "Start collection, Collect action, Collect section", params: { officeId: "scope.officeId", date: businessDate } }
+  - { to: loanAccountList, when: "Needs attention › Overdue follow-ups / Repayments due today", params: { filter: "overdue|dueToday", scope: own } }
+  - { to: clientList, when: "Clients section; Needs attention › Documents missing", params: { filter: "missingDocuments" } }
+  - { to: clientDetail, when: "recent client / Find a client row (read-only for the report viewer)" }
+  - { to: checkerInbox, when: "Inbox section; Needs your action › View all" }
+  - { to: runReports, when: "Reports section; a Your reports / branch report row" }
+  - { to: createNewClient, when: "New client action" }
+  - { to: loanApplication, when: "Loan application action" }
+  - { to: loanRepayment, when: "Repayment action (asks which client first)" }
+  - { to: savingsDeposit, when: "Deposit action (asks which client first)" }
+  - { to: savingsAccountCreate, when: "Open savings action (asks which client first)" }
+  - { to: addNote, when: "Add note action" }
+  - { to: documents, when: "Upload document action" }
+  - { to: profile, when: "avatar menu › Profile" }
+  - { to: settings, when: "avatar menu › Settings" }
+  - { to: pathTracker, when: "avatar menu › Path tracking (only where built)" }
+  - { to: signin, when: "avatar menu › Sign out, after the keep-or-clear dialog" }
+  - { to: "external: maps app", when: "Directions on the Next stop card" }
+  - { to: "external: help site", when: "avatar menu › Help (AppOrgLinks product)" }
+
+overlays:
+  - { id: all_actions_sheet, opened_by: ["Your actions › More", "Create FAB"], closes_to: "the state it was opened from" }
+  - { id: avatar_menu, opened_by: "avatar", closes_to: "the state it was opened from" }
+  - { id: approve_confirm, opened_by: "Needs your action › Approve", closes_to: supervisor, note: "names the item; on success the row leaves the list" }
 
 dead_ends: []
 dead_ends_note: >
-  Portfolio tiles are figures, not destinations — no on_click, rendered without a tap affordance.
-  Every other interactive element targets an existing destination; the filtered `loanAccountList`
-  (status + own scope) is the one NEW piece the implementation must add. Account creates (loan,
-  savings, share, collateral) are client-owned and start from the client profile, so Home needs no
-  client picker (operator, 2026-10-26).
+  Branch numbers are figures, not destinations — no on_click. Every other interactive element targets a declared
+  destination. Destinations without an idea-layer docset yet (search, individualCollectionSheet, checkerInbox,
+  runReports, loanAccountList, loanRepayment, savingsDeposit, savingsAccountCreate, loanApplication, addNote,
+  pathTracker) are built features or planned D-tickets; the gaps belong to them, not to Home.
 
 new_destinations_required:
   - id: loanAccountList (filtered)
-    why: "no office-wide loan list exists in the port; the queue rows need status + own-scope filtering"
+    why: "Needs attention rows need overdue / due-today filtering in the officer's own scope"
+  - id: client picker
+    why: "Repayment, Deposit and Open savings start from Home and need the client chosen first"

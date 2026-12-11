@@ -1,7 +1,7 @@
 # template_meta
 # template_version: "2.86.5"
 # template_path: "workspaces/mifos-x/mifos-x-field-officer-app/server-layer/endpoints/datatables.md"
-# last_modified: "2026-03-20"
+# last_modified: "2026-12-09"
 
 # DataTables API
 
@@ -45,6 +45,60 @@
 ### DELETE /datatables/{datatableName}/{entityId}
 
 **Purpose:** Delete data table entry
+
+---
+
+## Datatables the app needs registered
+
+The app reads these by name. A tenant that has not registered one answers 404, and the screen hides what the table
+feeds — nothing breaks, but the feature stays off until the table exists.
+
+### centre_pinpoint_location
+
+A centre's saved meeting place. Home's Next stop uses it for the straight-line distance, the route thumbnail and
+**Directions**; without a row for the centre, all three are hidden. Offline sync downloads it with the centre
+(store `centerGetCentrePinpointLocations`, 24h).
+
+| Attribute | Value |
+|-----------|-------|
+| Application table | `m_center` (link column `center_id`, added by Fineract) |
+| Multi-row | yes (the app uses the first row with both coordinates) |
+| Read | `GET /datatables/centre_pinpoint_location/{centerId}` → array of rows |
+| Write | `POST /datatables/centre_pinpoint_location/{centerId}` |
+
+| Column | Type | Mandatory |
+|--------|------|-----------|
+| `place_id` | String (100) | no |
+| `place_address` | Text | no |
+| `latitude` | Decimal | yes |
+| `longitude` | Decimal | yes |
+
+Register it once per tenant (needs `CREATE_DATATABLE`):
+
+```http
+POST /datatables
+{
+  "datatableName": "centre_pinpoint_location",
+  "apptableName": "m_center",
+  "multiRow": true,
+  "columns": [
+    { "name": "place_id", "type": "String", "length": 100, "mandatory": false },
+    { "name": "place_address", "type": "Text", "mandatory": false },
+    { "name": "latitude", "type": "Decimal", "mandatory": true },
+    { "name": "longitude", "type": "Decimal", "mandatory": true }
+  ]
+}
+```
+
+Save a centre's place:
+
+```http
+POST /datatables/centre_pinpoint_location/{centerId}
+{ "locale": "en", "place_address": "Rampur market", "latitude": "27.5700", "longitude": "80.6800" }
+```
+
+Registered on `sandbox.mifos.community` (tenant `default`) on 2026-12-09. Same columns as the client's
+`client_pinpoint_location`, which that sandbox does not have registered either.
 
 ---
 

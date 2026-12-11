@@ -1,0 +1,99 @@
+# search — data flow. IMPORTED 2026-12-08 (as built); REGENERATED 2026-12-08 for D5 (MIFOSAC-861); REGENERATED
+# 2026-12-09 via /idea-data-flow for the global-search redesign (ui.yaml#global_search): one NETWORK_WITH_CACHE store,
+# the device answering first and the server joining. Inputs: ui.yaml + api.yaml + flow.yaml.
+
+schema_version: "3.1"
+feature: search
+
+permissions:
+  source: "AccessControl.access (persisted at sign-in)"
+  predicate: "Access.canView(AppFeature)"
+  readable_types: "client CLIENT · group GROUP · centre CENTER · loan LOAN · savings SAVINGSACCOUNT"
+  effect: "an unreadable type is never queried (device or server), never drawn and never offered as a chip"
+
+scope:
+  model: "SearchScope(id, types) — where search was opened from"
+  values: "Everything (Home: every readable type) · SearchScope.of(type) (a section's own kind)"
+  effect: "searched types = readable ∩ scope.types ∩ (selected chip); Recent searches are kept per scope id"
+
+query_key:
+  shape: "GlobalSearchKey(query: String (trimmed, 2+ chars), types: Set<SearchType>)"
+  resource: "GlobalSearchKey.resource — the readable types' GET /search resources, distinct (centres come back under groups)"
+  debounce: "300 ms after the last keystroke (SEARCH_DEBOUNCE_MS); the keyboard Search key, a chip, See all, a recent search and Search all types search at once"
+  cancellation: "collectLatest on the request — a newer key abandons the older stream"
+
+store:
+  id: globalSearch
+  archetype: NETWORK_WITH_CACHE
+  factory: "StoreFactory.createStore(fetcher, sourceOfTruth)"
+  ttl: 5m
+  logout: "purged (server answers held in memory are dropped at sign-out)"
+  source_of_truth:
+    reader: >-
+      device matches for the key — clients (api_response_cache clientGetClient:*), groups (groupGetGroup:*), client
+      accounts (clientGetClientAccounts:*) and centres (Center table); name, account number or phone contains the query,
+      any case; a loan or savings account also answers to its client's name; ≤ 50 per type; reactive (a download that
+      lands while searching shows) — combined with the server's last answer for the same key
+    writer: "the server's answer for the key, held in memory only (max 50 keys) — search results are never written to disk"
+    merge: >-
+      device rows first; a row the server also returned takes the server's fields but keeps its place and its office
+      (GET /search has none); the server's other rows follow; ordered by type Clients · Groups · Centres · Loans · Savings
+  fetcher: "GET /search?query&resource&exactMatch=false → SearchHit (entityType CENTER/GROUP split; status from entityStatus.code)"
+
+entries:
+  - id: recent_searches
+    trigger: on_mount
+    source: "RecentSearchesRepository.recent(scope.id) — plain settings, per signed-in user and scope"
+    shape: "List<String> (max 5, newest first, de-duplicated ignoring case)"
+    cardinality: many
+    fetch_policy: OFFLINE_LOCAL_ONLY
+    target_state: idle_recents
+    is_empty: "both recent lists empty → no_recents"
+
+  - id: recently_opened
+    trigger: on_mount
+    source: "RecentRecordsRepository.recent — written by every record detail on open"
+    shape: "List<RecentRecord(kind, id, title, accountNo, detail)> (max 5)"
+    cardinality: many
+    fetch_policy: OFFLINE_LOCAL_ONLY
+    target_state: idle_recents
+
+  - id: results
+    trigger: on_query_change
+    gated_by_any: [READ_CLIENT, READ_GROUP, READ_CENTER, READ_LOAN, READ_SAVINGSACCOUNT]
+    source: "SearchRepository.searchStream(GlobalSearchKey, scope) — the globalSearch store via asScreenStream"
+    shape: "ScreenState<List<SearchHit(type, id, name, accountNo, parentName, officeName, status, onDevice)>>"
+    cardinality: many
+    fetch_policy: NETWORK_WITH_CACHE
+    target_state: results_grouped
+    loading_state: searching
+    error_state: server_error
+    resolution: >-
+      Loading → searching; Content + freshnessSignal.isRefreshing → rows shown, server waiting (searching when there are
+      none yet); Content + lastError → offline_line when categorize() is Network/Timeout, else server_error_line, rows kept;
+      Content otherwise → results_grouped (All) / results_single_type (a chip) / no_results when empty; NoNetwork → offline;
+      Error → server_error. Retry → ScreenDataStream.retry().
+
+  - id: open_result
+    trigger: on_result_click
+    source: "RecentSearchesRepository.save(scope.id, query); the overlay closes; navigation by type"
+    target_state: "navigates (clientDetail / groupDetail / centerDetail / loanSummary / savingsSummary)"
+    fetch_policy: OFFLINE_LOCAL_ONLY
+
+screen_state_resolution:
+  rule: >
+    idle_recents when no query of 2+ characters is searched and a recent list is non-empty (no_recents when both are
+    empty); searching while no rows have arrived and the server is still asked; results_grouped (All) or
+    results_single_type (a chip) as soon as rows exist; offline / server_error as a line above the rows the device
+    returned; no_results when the server answered and there are no rows.
+
+replaces:
+  - { what: "device_results (OfflineSearchRepository) and server_results (searchSearchResources, disk-cached per query) as two entries merged in the view model", by: "one globalSearch store that merges them" }
+
+derived:
+  state_rule: "see screen_state_resolution"
+
+last_generate:
+  command: "/idea-data-flow --feature search"
+  timestamp: "2026-12-09T00:00:00Z"
+  framework_version: "search/2026-12-09"

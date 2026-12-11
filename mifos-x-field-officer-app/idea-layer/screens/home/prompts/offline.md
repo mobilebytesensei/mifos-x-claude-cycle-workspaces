@@ -1,9 +1,9 @@
 ---
-ui_yaml_sha: 73d62721f6c92cb496b0f706e89ba3457e601bc86be373a4fa13660e7478cc77
+ui_yaml_sha: 2668f7f1b85856aff97129136786f55930e8266a7e99f678dc2d73526a6fa659
 design_md_hash: c1e7dbe50f7725a08e0369f4cb0659b8c1e56ac645d128a4c90c66b8618666ef
 app_shell_hash: e5bb4b152dae5441268519a05591206fd7d2e32e4eecc0f7a88e13a71939c32d
 design_read_hash: b8351b69fe65d3e807e7686d56aa6c004cbea4c5b2bf145c0c7ae38c6ea0aa95
-content_hash: 53cf426a599ccf18cd0b18fca0148d4899b33fafbd1d2f1f19e734d58a4f0791
+content_hash: c255ed04d7a24b71f9eb87f92fb9892bf343e9b128273f4aa58c25fe31c511d0
 
 design_read_aesthetic: minimalist-ui
 design_read_dials: {variance: 3, motion: 2, density: 6}
@@ -24,10 +24,11 @@ craft_rules_version: v1.5.0
 
 # home — offline state
 
-> Auto-generated from screens/home/ui.yaml @ SHA f20213644e6249e4
+> Auto-generated from screens/home/ui.yaml @ SHA 1d3b524e0219e31b
 > Stitch DesignSystem: 9551377288795375599
 > DO NOT redeclare colors / fonts / spacing — they live in DESIGN.md.
 > Composition split across section files (Stitch composes them by name).
+> DO NOT invent navigation, tabs, or screens beyond the declared app-shell (Home, Clients, Centers, Groups) plus the composition below. Every nav item you render MUST come from that list.
 
 ## Archetype: dashboard
 
@@ -40,6 +41,13 @@ craft_rules_version: v1.5.0
 
 ## State-specific behavior
 - Error state: render ONLY the components in the composition below. It declares NO illustration — do not add one. It declares NO Retry action — do not add a Retry button or any action the composition does not list.
+
+## Shell (app-shell resolved for this state)
+- Home: navigates to home
+- Clients: navigates to clients
+- Centers: navigates to centers
+- Groups: navigates to groups
+- Render MUST keep nav/bar elements consistent with the list above — present or absent, never partial.
 
 ## Composition (top → bottom) — split into 3 sections
 1. **section-1** — see screens/home/prompts/offline.section-1.md
