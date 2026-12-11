@@ -38,6 +38,21 @@ Mobile wallet for financial transactions - Digital wallet app for payments, tran
 
 ---
 
+## Live Deployments
+
+| Target | URL |
+|--------|-----|
+| Web (demo) | https://mifos-pay-demo.pages.dev |
+| Google Play | https://play.google.com/store/apps/details?id=org.mifospay |
+
+> The web build is wired to the Fineract **demo** backend (demo credentials) — evaluation only, no real
+> money or accounts. `mifos-pay-demo` (not `mifos-pay`) is a fresh Cloudflare Pages subdomain chosen to
+> avoid the Safe-Browsing / phishing flags the old `mifos-pay.pages.dev` subdomain picked up; its
+> `_worker.js` serves the same-origin `/cors` relay so Fineract API calls work in the browser. The CF
+> Pages project name is sourced from `source/mobile-wallet/app-profile/platforms/web/web.yaml`.
+
+---
+
 ## Backend Configuration
 
 ```yaml
