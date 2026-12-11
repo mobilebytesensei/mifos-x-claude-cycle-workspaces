@@ -9,17 +9,17 @@
 - title: kmp-project-template
 - account: mbs
 - machine: Rajans-MacBook-Pro-4
-- saved_at: 2026-12-07T15:09:29Z
+- saved_at: 2026-12-11T11:51:39Z
 - resume: claude-switch mbs --resume 348bcd72-3b3e-4e39-aa60-e945930ba49a
 
 ### Where we left off
 
-- You: is there possible way we can switch between the profile
-- You: 54
-- You: check do we need to run /kmp-project-template-retrain ?
-- You: all kmp-project-tempalte are merged
-- You: 318 is not our that need to reviewed
-- Claude (last reply): Then there's nothing to retrain. Leaving #318 aside, everything else from your side is merged into `upstream/dev` (#320, #321, #322), and the training corpus is already at that commit (`6618d165`). The drift gate passes, so the corpus matches the latest merged template.
+- You: continie
+- You: kill the shell wait
+- You: release reousrces you where using
+- You: ./gradlew --stop
+- You: update ticket of what we have done and then we gonna restart the system
+- Claude (last reply): I added a progress comment to KMPPT-106 (comment 156453); its status stays **In Progress**. The comment covers:
 <!-- session-handoff:end -->
 
 **Last Updated**: 2026-11-14
