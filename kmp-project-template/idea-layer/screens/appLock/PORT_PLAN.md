@@ -83,11 +83,23 @@ The full port is integrated and running on device:
   line + "Not {name}? Switch account" when the Officer is empty, and greets "Welcome back" (no dangling comma) via a
   new feature_applock_welcome_no_name string. (rebuild+reverify in progress.)
 
+## Settings rewire + cleanup DONE + DEVICE-VERIFIED
+- Settings › Security now opens the FEATURE's SecurityContent (ForkBackboneRegistry → navigateToSecurity /
+  securityDestination). Device-verified: "Lock the app" auto-lock radios (Immediately/S5/S30/M1/M5), "Unlock with
+  fingerprint or face" switch, "Change passcode".
+- Change passcode device-verified: current 2580 → new 1234 → confirm → saved → back to Security; relaunch → unlock
+  with 1234 → Home. Device passcode is now 1234.
+- Dead basic applock removed: cmp-navigation/applock now holds ONLY AppLockGateImpl + AppLockRoute (feature nav) +
+  AppLockWiringModule. Deleted the basic AppLockScreen / AppLockSettingsScreen / AppLockViewModel /
+  AppLockSettingsViewModel; dropped their Koin viewModelOf + the AppLockSettingsRoute/appLockSettingsDestination.
+- "All values dynamic": branding from app-profile (AppInfo/AppOrg + core_ui_brand_{mark,hero}), strings from resources,
+  biometric method from the platform (expect/actual), attempt+lockout policy from SecurityPolicy (DI), enablement from
+  app.yaml (app_lock_enabled). Nothing Mifos-specific hardcoded except the fixed PoweredByMifos credit (FR-BRAND-02).
+
 ## Remaining polish (not blockers)
-- Settings › Security still points at the BASIC cmp-navigation/applock AppLockSettingsScreen (rewire to the feature's
-  SecurityRoute, then remove the dead basic AppLockScreen/AppLockSettingsScreen/ViewModels).
 - Roborazzi goldens for the template feature/applock previews.
 - /idea-sync appLock + /idea-verify + /idea approve to roll the idea-layer into the registries.
+- (optional) drive the institution auto-lock ceiling from app.yaml too (today AppLockPolicy.MAX_AUTO_LOCK = M5 const).
 
 ## Status
 DONE + COMPILES (feature + core/data re-verified after the BiometricMethod move): `BiometricMethod` moved to
