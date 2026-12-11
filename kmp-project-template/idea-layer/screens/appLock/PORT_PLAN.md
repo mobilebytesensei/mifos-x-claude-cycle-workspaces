@@ -96,10 +96,29 @@ The full port is integrated and running on device:
   biometric method from the platform (expect/actual), attempt+lockout policy from SecurityPolicy (DI), enablement from
   app.yaml (app_lock_enabled). Nothing Mifos-specific hardcoded except the fixed PoweredByMifos credit (FR-BRAND-02).
 
-## Remaining polish (not blockers)
-- Roborazzi goldens for the template feature/applock previews.
-- /idea-sync appLock + /idea-verify + /idea approve to roll the idea-layer into the registries.
-- (optional) drive the institution auto-lock ceiling from app.yaml too (today AppLockPolicy.MAX_AUTO_LOCK = M5 const).
+## Remaining polish
+- [x] Roborazzi goldens — 17 recorded (`:feature:applock:recordRoborazziDesktop` BUILD SUCCESSFUL),
+      `feature/applock/src/desktopTest/resources/screenshots/applock/*.png`: every state + responsive
+      (Medium/Expanded) variant. AppLockPreviewScreenshotTest.kt ported (auto-scans @Preview). The
+      Locked golden renders the template brand band (Money Toolkit + Mifos Initiative + the FO art) +
+      the account-aware "Welcome back, Irving" preview — the full account-aware design captured.
+- [x] idea-layer coherence (ran the /idea-verify checks directly — the template's idea-plan.yaml is
+      waiver-only / no `features[]`, so Phase 0's feature-list enumeration doesn't apply here; ran the
+      cross-reference checks against appLock's files):
+      - nav refs: `flow.yaml#navigates_to` → `[home, settings]` (the template's idea-layer screens).
+        `signin` demoted to a FORK-ONLY comment (login-less template → set_passcode); the first-run
+        entry_point repointed from a non-existent `onboarding` screen to `rootNav` (RootNavState.UserLocked).
+      - strings: converted all 24 `{strings.screens.appLock.*}` / `{strings.shared.*}` tokens in ui.yaml
+        to LITERAL labels — the template convention (its `_strings/strings.yaml` is deliberately empty:
+        "the shipped Compose source binds its own copy via composeResources … do NOT hand-author keys").
+        Values sourced from feature/applock/composeResources/values/strings.xml (the real, device-verified
+        source). Zero tokens remain; no I18N_MISSING_ENTRY.
+      - generated siblings (`data-flow.yaml`/`demo-data.yaml`): N/A — appLock is a local-only security
+        gate (no API list responses / no remote data-flow), so there is nothing for /idea-sync to generate.
+- (optional, not done) drive the institution auto-lock CEILING from app.yaml too (today
+  `AppLockPolicy.MAX_AUTO_LOCK = M5` const). The enable flag already flows from app.yaml
+  (`security.app_lock_enabled` → APP_LOCK_ENABLED → UserData.isPasscodeEnabled); the ceiling is the
+  one remaining const. Low value — leave until a fork actually needs a shorter ceiling.
 
 ## Status
 DONE + COMPILES (feature + core/data re-verified after the BiometricMethod move): `BiometricMethod` moved to
