@@ -22,10 +22,10 @@
 - Claude (last reply): I added a progress comment to KMPPT-106 (comment 156453); its status stays **In Progress**. The comment covers:
 <!-- session-handoff:end -->
 
-**Last Updated**: 2026-12-13
+**Last Updated**: 2026-12-14
 **Active Project**: mifos-x/kmp-project-template (white-label KMP template)
-**Session branches**: source=`session-kmp-project-template-20261213205610866` (work merged via #335) · framework=`session-framework-20261211181723554` → PR #446 · workspace=`session-mifos-x-20261211181723554` → PR #53
-**written_at**: 2026-12-13T16:49:32Z
+**Session branches**: source=`session-kmp-project-template-20261213235629196` (work merged via #336) · framework=`session-framework-20261211181723554` → PR #446 · workspace=`session-mifos-x-20261211181723554` → PR #53
+**written_at**: 2026-12-14T00:00:00Z
 
 ---
 
@@ -37,6 +37,9 @@
 | KMPPT-99 | Move secure settings off deprecated `androidx.security-crypto` — `EncryptingSettings` decorator over `FieldEncryptor` (AES-256-GCM v2), legacy `EncryptedSharedPreferences` → `secure_prefs_v2` migration | #333 | `6ad94f07` | Done |
 | KMPPT-98 | Wire `verifyRoborazziDesktop` into CI as the `Screenshot Goldens` Quality-Gate job | #334 | `60cf0634` | Done |
 | KMPPT-37 | Unit test for `core-base/database` `AppDatabaseFactory` (template-owned); `core/` converters excluded as fork-owned | #335 | `b53db2fa` | Done |
+| KMPPT-112 | Fork-onboarding doc drift → point fork-quickstart (Step 1 + Option B + G10) and `core-base/README` day-1 at the app-profile SoT; dropped the demo FRED key / `.env.local` step from the framework-shared README | #336 | `4e06a297` | Done |
+
+Follow-up tickets filed this session: **KMPPT-113** (remove dead `FintechTypeConverters` — registered Room converter no entity uses) · **KMPPT-114** (iOS PR check ~35 min — cache the Kotlin/Native framework build in actionhub `pr-check-v2`).
 
 iOS-timing question answered: the >40-min iOS PR check is `fastlane ios build_ios` ≈ 32 min = a full-graph Kotlin/Native framework compile with uncached outputs (actionhub `pr-check-v2` level, not this repo).
 
@@ -65,16 +68,17 @@ iOS-timing question answered: the >40-min iOS PR check is `fastlane ios build_io
 - CI flakes to expect: transient Maven Central **429** fails Spotless/Kover intermittently — cleared by
   a re-run, no source change.
 
-## Known follow-ups (not actioned)
+## Known follow-ups
 
-- **`FintechTypeConverters` (core/database) is dead code** — registered in `@Database` via
-  `@DbConverters` but no `@Entity` column uses its types (`Map<String,Double>` / `List<RatePointPair>`),
-  so Room never invokes it (rate-history serialises JSON by hand into a `String` column). Fork-owned →
-  separate cleanup PR if desired.
-- iOS CI-perf ticket (Kotlin/Native framework caching / single-arch in actionhub `pr-check-v2`) — **not
-  yet filed**.
-- Open KMPPT board (not ours / later): KMPPT-6, 7, 21 (desktop deploy), 94 (EPIC-01), 112 (fork-quickstart
-  doc drift); KMPPT-87/88 In Review.
+- **KMPPT-113** (filed) — remove dead `FintechTypeConverters`: registered in `@Database` via
+  `@DbConverters` but no `@Entity` column uses its types, so Room never invokes it (rate-history
+  serialises JSON by hand into a `String` column). Fork-owned cleanup.
+- **KMPPT-114** (filed) — iOS PR check ~35 min: cache the Kotlin/Native framework build in actionhub
+  `pr-check-v2` (and/or single-arch for PR validation). Fix lands in `mifos-x-actionhub`, not this repo.
+- Open KMPPT board, On Deck (next picks): KMPPT-21 (desktop deploy), KMPPT-7 (Gradle Portal publish),
+  KMPPT-6 (fork actions in another org). In Review (not ours): KMPPT-87, KMPPT-88.
+- Confluence `Project · kmp-project-template` page (295141) — cumulative portfolio, still due a refresh to
+  fold in the Dec security/testing/CI/docs PRs (#331/#333/#334/#335/#336).
 
 <!-- Earlier (Nov 2026) #317 template-release / mifos-pay #2072 sync thread removed from this snapshot;
      recover it from git history if that work resumes. -->
