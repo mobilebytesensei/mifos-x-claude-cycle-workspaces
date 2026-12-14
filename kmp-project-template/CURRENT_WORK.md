@@ -24,7 +24,7 @@
 
 **Last Updated**: 2026-12-14
 **Active Project**: mifos-x/kmp-project-template (white-label KMP template)
-**Session branches**: source=`session-kmp-project-template-20261213235629196` (work merged via #336) · framework=`session-framework-20261211181723554` → PR #446 · workspace=`session-mifos-x-20261211181723554` → PR #53
+**Session branches**: source=`session-kmp-project-template-20261214185200848` → PR #337 (KMPPT-115 web-target) · framework=`session-framework-20261211181723554` → PR #446 · workspace=`session-mifos-x-20261211181723554` → PR #53
 **written_at**: 2026-12-14T00:00:00Z
 
 ---
@@ -40,6 +40,14 @@
 | KMPPT-112 | Fork-onboarding doc drift → point fork-quickstart (Step 1 + Option B + G10) and `core-base/README` day-1 at the app-profile SoT; dropped the demo FRED key / `.env.local` step from the framework-shared README | #336 | `4e06a297` | Done |
 
 Follow-up tickets filed this session: **KMPPT-113** (remove dead `FintechTypeConverters` — registered Room converter no entity uses) · **KMPPT-114** (iOS PR check ~35 min — cache the Kotlin/Native framework build in actionhub `pr-check-v2`).
+
+### In progress — KMPPT-115 (web deploy target)
+
+| Ticket | What | PR | Status |
+|---|---|---|---|
+| KMPPT-115 | Web deploy defaults to **Kotlin/Wasm compatibility mode** (wasm + JS fallback). `app-profile#web.target` (compatibility\|wasmJs\|js) is now first-class; new `deployment/_shared/scripts/web-target.sh` is the single SoT mapping target→Gradle task + dist dir. All `deployment/web/*` scripts/configs/CI resolve through it (gh-pages stays js by capability). Provider↔target capability map added to `DEPLOYMENT_PROVIDER_REGISTRY.yaml`; `/idea-deploy` gates target vs provider and **dispatches to the project `deployment/` script** (like Android/iOS), never re-implementing the build. New gate `framework-verify-web-target.sh` + canary. | #337 | In Progress |
+
+**Web-deploy design (durable):** `js` vs `wasmJs` = JS-transpiled app vs WasmGC app (Skiko renderer is wasm either way). `compatibility` ships both + a loader (wasm on modern browsers, JS fallback) — Kotlin's recommendation for a shared Compose UI; the template default. The build task + dist dir are **never hardcoded** — resolved from `web.target` by `deployment/_shared/scripts/web-target.sh` (the SoT in the project `deployment/` tree, which every fork has). Host capability bounds the target: Cloudflare Pages = full parity (`_headers` COOP/COEP + `_worker.js` relay), GitHub Pages = `js` only (no custom headers). `kmp-project-template.pages.dev` is the live Cloudflare demo (deployment-layer `web.deploy_target: cloudflare-pages`).
 
 iOS-timing question answered: the >40-min iOS PR check is `fastlane ios build_ios` ≈ 32 min = a full-graph Kotlin/Native framework compile with uncached outputs (actionhub `pr-check-v2` level, not this repo).
 
