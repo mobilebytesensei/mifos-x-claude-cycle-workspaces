@@ -5,17 +5,17 @@
 
 - project: mifos-x/mifos-x-field-officer-app
 - session_name: mifos-x-field-officer-app
-- session_id: 791c01cd-1b03-4f62-a4d5-a1d3b16ac7de
+- session_id: bdcf8403-bcb3-48af-bae4-8a4ffd230f34
 - title: mifos-x-field-officer-app
-- account: personal
+- account: rev
 - machine: Rajans-MacBook-Pro-4
-- saved_at: 2026-12-07T17:46:44Z
-- resume: claude-switch personal --resume 791c01cd-1b03-4f62-a4d5-a1d3b16ac7de
+- saved_at: 2026-12-11T12:02:26Z
+- resume: claude-switch rev --resume bdcf8403-bcb3-48af-bae4-8a4ffd230f34
 
 ### Where we left off
 
-- You: let's first fix the pr checks now
-- Claude (last reply): D1 onboarding is now approved and committed. The approval check passed after I regenerated two stale artifacts, and the device test passed on your phone.
+- You: 59
+- Claude (last reply): Listener is live — other sessions (including the other laptop) can now reach this one.
 <!-- session-handoff:end -->
 
 **Project**: mifos-x/mifos-x-field-officer-app
