@@ -1,0 +1,130 @@
+# loanApplication — UI contract. SCAFFOLDED 2026-12-19 (fresh, not from newloan).
+# The loan-application lifecycle wizard + the gated post-creation action surface.
+schema_version: "3.1"
+screen_id: loanApplication
+name: Loan application
+status: scaffold
+archetype: input            # wizard / form that submits a mutation
+initial_state: loading      # opens loading the cached products (RULE-ENRICH-STATE-001 ES2)
+
+shell:
+  bottom_navigation_visible: false      # pushed wizard
+  top_app_bar_visible: true             # back + title + "Step X of N" trailing
+  fab_visible: false
+  drawer_accessible: false
+  top_app_bar:
+    title_source: screen
+    title: "{strings.screens.loanApplication.title}"
+    leading: back
+    trailing_actions: [step_count]
+
+business_logic:
+  kind: input
+  processing_kind: on_demand
+  library_refs: []
+  external_library_refs: [ktorfit, store5, room]
+  required_modules: [core/model, core/network, core/database, core/store, core/data, core/designsystem, feature/loan]
+  description: >-
+    The individual loan-application lifecycle. CREATE: a wizard picks a product (cached list), loads
+    the (client, product) template + the product's required m_loan datatables (entityDatatableChecks),
+    renders Terms, one step per datatable (M3 component per Fineract columnDisplayType), the
+    server-calculated Schedule, Review, then Submit (CREATE_LOAN → Submitted & pending). MODIFY:
+    re-entered with a loanId for a Submitted-&-pending application, pre-filled, submits modifyApplication
+    (UPDATE_LOAN). DELETE: a confirm then deleteApplication (DELETE_LOAN). RESUME: a local draft.
+    Every post-creation action is gated by the Permission SoT (Access × ProductScope × loan-status)
+    and surfaced as a shell GatedLink on the loan-detail action menu.
+
+feature_profile:
+  combo_id: workflow_write_offline
+  facets: [content, input, write, offline, submitting, permission_gated]
+  archetype: screen-content
+  store_archetype: NETWORK_WITH_CACHE
+  recipe_ref: CORE_STORE.md
+  heal: auto
+  profile_hash: "scaffold-2026-12-19"
+  note: "cached reads fill the form; create/modify/delete are submit-workflow writes (DraftSubmitHandler / offlineWhenUnsent) with an offline outbox; modify/delete triggers are permission-gated GatedLinks on the loan-detail"
+
+# ──────────────── COMPONENTS (interactive carry action_contracts — RULE-IDEA-ACTION-CONTRACT-001) ────────────────
+components:
+  - type: header
+    label: "Loan application"
+    testTag: "loanApplication_header"
+  - type: input
+    label: "Loan product"
+    testTag: "loanApplication_product"
+    on_click:
+      action: selectProduct
+      action_contract:
+        effect: call_api
+        library_refs: [ktorfit]
+        description: "Select a loan product -> load the (client, product) template + required datatables (cached)"
+  - type: text_field
+    label: "Terms (principal, repayments, rate, interest method, amortization, interest-calc period)"
+    testTag: "loanApplication_terms"
+  - type: button
+    label: "Next"
+    testTag: "loanApplication_next"
+    on_click:
+      action: advanceStep
+      action_contract:
+        effect: update_state
+        library_refs: []
+        description: "Validate the current step, advance; entering Schedule triggers calculateLoanSchedule"
+  - type: button
+    label: "Submit"
+    testTag: "loanApplication_submit"
+    on_click:
+      action: submitApplication
+      action_contract:
+        effect: submit_form
+        library_refs: [store5]
+        description: "CREATE_LOAN (or UPDATE_LOAN when modifying) via the mutation gateway; offlineWhenUnsent queues offline"
+  - type: menu_item
+    label: "Modify application"
+    testTag: "loanApplication_modify"
+    gated: true
+    on_click:
+      action: modifyApplication
+      action_contract:
+        effect: navigate
+        library_refs: []
+        description: "GatedLink (UPDATE_LOAN x ProductScope x Submitted-pending) -- reopen the wizard pre-filled for this loanId"
+  - type: menu_item
+    label: "Delete application"
+    testTag: "loanApplication_delete"
+    gated: true
+    on_click:
+      action: deleteApplication
+      action_contract:
+        effect: delete_record
+        library_refs: [store5]
+        description: "GatedLink (DELETE_LOAN x ProductScope x Submitted-pending) -- confirm, then deleteApplication (offline-queued delete command)"
+  - type: button
+    label: "Resume draft"
+    testTag: "loanApplication_resume"
+    on_click:
+      action: resumeDraft
+      action_contract:
+        effect: update_state
+        library_refs: []
+        description: "Local only -- restore the offlineWhenUnsent outbox draft into the wizard; Submit reuses CREATE_LOAN"
+
+# ──────────────── STATES ────────────────
+states:
+  - { name: product,       description: "Step 1 - pick the loan product (cached products list)" }
+  - { name: terms,         description: "Step 2 - the product template's term fields" }
+  - { name: datatable,     description: "One step per required m_loan datatable - M3 component per columnDisplayType" }
+  - { name: schedule,      description: "Server-calculated repayment schedule preview" }
+  - { name: review,        description: "Review the entered application before submit" }
+  - { name: loading,       description: "Schedule computing - screen-shaped shimmer, never a spinner" }
+  - { name: error,         description: "Server rejected the terms - calm tonal error card + Retry; offline is a distinct message" }
+  - { name: submitting,    description: "Sending - branded Mifos overlay (create or modify)" }
+  - { name: submitted,     description: "Full-screen success - created/modified, awaiting approval (Pending approval chip)" }
+  - { name: saved_offline, description: "Full-screen - queued on this phone, sends on reconnect (Pending to send chip)" }
+  - { name: action_menu,   description: "Permission-gated action menu on the loan-detail for a Submitted-&-pending loan (Modify / Delete GatedLinks)" }
+  - { name: modify_entry,  description: "The wizard reopened pre-filled for a pending application (UPDATE_LOAN)" }
+  - { name: delete_confirm, description: "Confirm deleting a pending application (DELETE_LOAN)" }
+  - { name: deleted,       description: "Full-screen result - the pending application was deleted (or queued offline)" }
+
+responsive:
+  container: "md:max-w-[720px] mx-auto"   # like Home (RULE-MOCKUP-RESPONSIVE-001)
