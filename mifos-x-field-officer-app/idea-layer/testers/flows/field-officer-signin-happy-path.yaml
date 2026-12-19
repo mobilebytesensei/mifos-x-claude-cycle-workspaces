@@ -1,0 +1,132 @@
+# FULL-AUTO happy-path E2E flow — a field officer gets INTO the app with ZERO human input and lands
+# on Home, so an unattended run can reach the real screens.
+#
+# How it signs in without the automation ever typing a password: it opens the app's own "Try a demo"
+# picker on the server-config screen and taps "Try as Field officer", which selects the mifos-bank-1
+# demo instance and AUTOFILLS the shared demo credential. The automation only taps the app's own
+# demo affordances — it never handles the password value.
+#
+#   maestro --device <serial> test \
+#     --test-output-dir idea-layer/testers/captures/<run-id> \
+#     idea-layer/testers/flows/field-officer-signin-happy-path.yaml
+#
+# Robust to the app's state — each leg is guarded on what's actually on screen:
+#   • fresh install           → onboarding → privacy → sign-in → demo picker → sign in
+#   • returning, app-lock set  → passcode pad (1234 test passcode, local — no remote auth)
+#   • already authed           → straight to Home
+appId: com.mifos.mifosxdroid
+---
+- launchApp
+
+# ── Let the splash + session check settle so the FIRST gate (app-lock passcode unlock / sign-in /
+#    home / onboarding) has actually rendered before the guarded legs below check for it. Without
+#    this, the `when: visible:` checks race the splash, see nothing, and every gate is skipped
+#    (observed: the unlock pad was present but missed, so the run never entered 1234). ──
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# ── Onboarding (fresh install): skip to privacy, then continue WITHOUT sharing (privacy-preserving). ──
+- runFlow:
+    when:
+      visible:
+        id: "onboarding_skip"
+    commands:
+      - tapOn:
+          id: "onboarding_skip"
+      - tapOn:
+          id: "onboarding_continue_choices"
+
+# ── App-lock UNLOCK via biometric: the unlock screen shows a biometric prompt first, with a
+#    "Use passcode instead" button. Tap it to reveal the number pad, then enter 1234. ──
+- runFlow:
+    when:
+      visible:
+        id: "applock_use_passcode"
+    commands:
+      - tapOn:
+          id: "applock_use_passcode"
+      # The biometric prompt may need a moment to dismiss before the pad renders — wait generously.
+      - extendedWaitUntil:
+          visible:
+            id: "applock_number_pad"
+          timeout: 15000
+      - tapOn:
+          id: "applock_key_1"
+      - tapOn:
+          id: "applock_key_2"
+      - tapOn:
+          id: "applock_key_3"
+      - tapOn:
+          id: "applock_key_4"
+
+# ── App-lock passcode pad shown DIRECTLY (first-run CREATE, or a passcode-only unlock with no
+#    biometric): enter 1234 — and if this is a CREATE, the "Enter it again" confirm pad stays
+#    visible, so enter 1234 a second time. ──
+- runFlow:
+    when:
+      visible:
+        id: "applock_number_pad"
+    commands:
+      - tapOn:
+          id: "applock_key_1"
+      - tapOn:
+          id: "applock_key_2"
+      - tapOn:
+          id: "applock_key_3"
+      - tapOn:
+          id: "applock_key_4"
+      - runFlow:
+          when:
+            visible:
+              id: "applock_number_pad"
+          commands:
+            - tapOn:
+                id: "applock_key_1"
+            - tapOn:
+                id: "applock_key_2"
+            - tapOn:
+                id: "applock_key_3"
+            - tapOn:
+                id: "applock_key_4"
+
+# ── Sign-in (fresh / signed out): use the app's demo picker. "Try as Field officer" selects the
+#    mifos-bank-1 instance + autofills the demo credential; the automation types no password. ──
+- runFlow:
+    when:
+      visible:
+        id: "signin:screen"
+    commands:
+      - tapOn:
+          id: "signin:instance-chip"
+      - tapOn:
+          text: "Try as Field officer"
+      - runFlow:
+          when:
+            visible:
+              id: "signin:submit"
+          commands:
+            - tapOn:
+                id: "signin:submit"
+
+# ── Wait for any sign-in network call to settle. ──
+- extendedWaitUntil:
+    notVisible:
+      id: "signin:progress-overlay"
+    timeout: 30000
+
+# ── Post sign-in: the "Get ready for offline" prefetch screen — skip it with "Later" to reach Home.
+#    (First sign-in only; a returning session goes straight through.) ──
+- runFlow:
+    when:
+      visible:
+        text: "Get ready for offline"
+    commands:
+      - tapOn:
+          text: "Later"
+
+# ── Landed in the authenticated shell (Home). ──
+- extendedWaitUntil:
+    visible:
+      id: "home.screen"
+    timeout: 20000
+- takeScreenshot: reached-home
